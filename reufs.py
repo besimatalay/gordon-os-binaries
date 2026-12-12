@@ -486,6 +486,21 @@ class ReuImage:
         self.dirty = True
         return e
 
+    # -- deliberate damage, for testing `compact check` ---------------------
+    def corrupt_offset(self, name, offset=0):
+        """Point `name`'s entry at `offset`, keeping its size -- the state a
+        crash leaves when it wrote the data but not the entry, so the entry
+        describes bytes that are somewhere else. Nothing on the machine
+        validates the directory until `compact`'s Pass 1 walks it, so this is
+        how a test image for `compact check` is built: it must be reported, and
+        left alone."""
+        e = self.find(name)
+        if e is None:
+            raise FsError("no such file in the image: %s" % name)
+        self._write24(self._slot_base(e.slot) + E_OFFSET, offset)
+        self.dirty = True
+        return e
+
     # -- persistence -------------------------------------------------------
     def save(self, force=False):
         """Write the image back atomically. Refused while a VICE process runs

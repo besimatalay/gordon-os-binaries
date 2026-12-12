@@ -60,18 +60,23 @@ Start it from the shell with a tune's name:
 run musedit commodo
 ```
 
-That opens `commodo.mus` from the REU filesystem. **The base name is at most 7 characters**; `.mus`
-is appended for you. A name that does not exist starts a **new tune** — three voices holding
-nothing but their `HLT`, an empty description and the usual load address — so `run musedit mysong`
-is how you begin from scratch.
+That opens `commodo.mus` from the REU filesystem. **The name is a base name of at most 7
+characters, with no `.`**: the editor appends `.mus`, and the working files it builds beside it
+are `<base>.wrk` and `<base>.tmp`. A name that does not exist starts a **new tune** — three
+voices holding nothing but their `HLT`, an empty description and the usual load address — so
+`run musedit mysong` is how you begin from scratch.
 
 ```
 run musedit
 run musedit toolongnm
+run musedit commodo.mus
 ```
 
-are refused on a screen of their own with the usage line, `? name - run musedit <name>`, and a
-reminder that the name is up to 7 characters. Press any key to go back to the shell.
+are refused on a screen of their own with the usage line, `? name - run musedit <name>`, and
+`up to 7 chars, no extension` on the next line. Press any key to go back to the shell. The `.` is
+refused rather than stripped because the suffix is added by the editor: telling it
+`commodo.mus` would otherwise save to `commodo.mus.mus`, and open a *new* tune while the file
+you meant sat untouched.
 
 Two things you cannot do at the same time:
 
@@ -1866,7 +1871,7 @@ Every message the editor can print, and what to do about it:
 
 | message | meaning |
 |---|---|
-| `? name - run musedit <name>` | no name given, or the base name is too long (`up to 7 characters` on the next line) |
+| `? name - run musedit <name>` | no name given, the name is too long, or it carries a `.` — any extension is refused (`up to 7 chars, no extension` on the next line) |
 | `? already running` | another `musedit` is resident |
 | `? sid.lib in use` | another task has `sid.lib` loaded (a player is running) — printed by the shell before `musedit` starts; stop the player first |
 | `? no space` | the pool cannot hold the tune's new size; nothing was changed |

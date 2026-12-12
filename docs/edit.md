@@ -9,7 +9,7 @@
 | **Binary** | `edit.tsk` — relocatable, `KF_TAKES_ARGS \| KF_RE_RUNNABLE \| KF_NOT_EVICTABLE` |
 | **Start** | `run edit <file>` (opens or creates it) · `run edit` prints a usage line on the shell's screen and exits |
 | **Screen** | its own hires surface: rows 0-23 are the document window, row 24 is a reverse-video status bar |
-| **Libraries** | `filesys.lib` (the REU FS is the document store) |
+| **Libraries** | `fsread.lib` + `fswrite.lib` (the REU FS is the document store) |
 | **Document** | up to **192 lines × 40 columns**, CR+NUL line endings, filenames of 1-11 characters |
 | **Source** | `src/tasks/dynamic/edit.inc`, wrapped by `edit.asm` |
 
@@ -132,8 +132,8 @@ Growth is incremental: typing past the 24th line of the last chunk `kMalloc`s th
 a large block. When the pool cannot give 4 contiguous pages the grow **fails with a
 message on row 24** and the document keeps the size it had — you keep typing until you
 run out of room, and `pool` names the owners if you want to see why. At *startup* there is
-no document to fall back to, so the same failure reports, waits for a key, hands the
-display back and exits.
+no document to fall back to, so the same failure reports, waits for a key and exits —
+which hands the display over and releases the surface.
 
 Because the document is unsaved work, `edit` is **`KF_NOT_EVICTABLE`**: `dlEvict` never
 swaps it out (see `dynamic-libraries.md`). The consequence is worth
@@ -204,6 +204,7 @@ accident).
   32, so `STOP+Y` on everything in the largest document can report `no space` — the copy
   fails, the document is untouched. Boxes smaller than the whole document are never a
   problem.
+
 ---
 
 ## See also

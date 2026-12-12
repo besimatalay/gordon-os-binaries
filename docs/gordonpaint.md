@@ -11,8 +11,8 @@
 | **Input** | a **1351 mouse on control port 2** — without it the program refuses to start |
 | **Display** | its own **bitmap** surface, the whole screen, with the band over the bottom two cell rows |
 | **Files** | `<name>.pic` (10,032 bytes — `pic-format.md`); the band's own face is `gpui.bin` / `gpuimc.bin` |
-| **Libraries** | `gfx.lib`, `sprite.lib`, `mouse.lib`, `filesys.lib` |
-| **Footprint** | **71 of the pool's 109 pages** when running (31 code + 27 gfx + 1 sprite + 2 mouse + 10 filesys) |
+| **Libraries** | `gfx.lib`, `sprite.lib`, `mouse.lib`, `fsread.lib`, `fswrite.lib` |
+| **Footprint** | **70 of the pool's 113 pages** when running (31 code + `gfx.lib` 26 + `sprite.lib` 1 + `mouse.lib` 2 + `fsread.lib` 2 + `fswrite.lib` 8) |
 | **Source** | `src/tasks/dynamic/grpaint.inc`, wrapped by `grpaint.asm` |
 
 ![GordonPaint on a new, blank canvas: the palette and tool band along the bottom](img/grpaint-new.png)
@@ -133,13 +133,15 @@ text pen is down every key is text — including `q`.)
 framebuffer is copied into the shell's saved image and cannot come back as a phantom.
 
 **Only `SYS_EXIT` at the end — never `kFreeScreen`.** `sysExit`'s `transferFocusAway` runs
-while the surface still exists and hands the display to another owner; exiting
-*surfaceless* is the broken state (the display blanks and `kbFocus` goes to `$FF`).
+while the surface still exists and hands the display to another owner, and the exit then
+releases the surface itself; exiting *surfaceless* is the broken state (the display blanks
+and `kbFocus` goes to `$FF`).
 
 A failed allocation is still reported: there are 28 surface slots and the shell holds one,
 so a leak elsewhere makes this reachable — the message goes on the **shell's** screen,
 because our own surface is exactly what could not be taken. A failure *after* the canvas
-exists hands the display back first, for the same reason in reverse.
+exists switches the display back to the shell and frees the canvas first: the report then
+takes a screen of its own, so that free is a free-and-take, not an exit.
 
 ### The pointer
 
@@ -232,7 +234,7 @@ read back as a colour or a mode.
 
 - **A 1351 is the only drawing input, by decision** — with no mouse declared the program
   refuses to start rather than offer a joystick or a keyboard cursor.
-- **Single-instance, and 71 of 109 pages while it runs.** A second copy would have to
+- **Single-instance, and 70 of 113 pages while it runs.** A second copy would have to
   evict the one you are drawing in, which is why the binary does not set `KF_RE_RUNNABLE`.
 - **The history needs the REU's top full bank**; without it everything else works and there
   is simply no undo.

@@ -11,8 +11,8 @@
 | **Input** | the keyboard, or a joystick on **control port 2** |
 | **Display** | its own hires bitmap surface, whole screen, border blue |
 | **Files** | `grknoid.hi` (3 × 10 bytes); the sheets `gkpad.spr` / `gkball.spr`; the tunes `katmand.mus`, `immig.mus`, `firstdt.mus` |
-| **Libraries** | `sprite.lib` (eager) + `filesys.lib` and `sid.lib` (lazy) |
-| **Footprint** | 19 code pages + 1 + 14 + 10 + the 3 tune windows ≈ **47 of the pool's 109 pages** |
+| **Libraries** | `sprite.lib` (eager) + `fswrite.lib`, `sid.lib` and `joy.lib` (lazy) |
+| **Footprint** | 18 code + `sprite.lib` 1 + `fswrite.lib` 8 + `sid.lib` 15 + `joy.lib` 1 + a 3-page tune window = **46 of the pool's 113 pages** |
 | **Source** | `src/tasks/dynamic/grknoid.inc`, wrapped by `grknoid.asm` |
 
 **Provenance.** Unlike `gortris`, nothing here is ported: the game, the art and the chrome
@@ -70,8 +70,9 @@ so `keyrpt` must not be retuned while a game is on.
 ### Joystick (control port 2)
 
 Left, right and fire, read as three separate bits so left and right are distinguishable
-within one frame. As with `gortris`, **this path has never been played-tested** — the
-development machine has no stick.
+within one frame. The port is read through ``joy.lib``, which answers only while
+grknoid owns the display. Tested by hand in VICE with a keyset on port 2: left and right
+drive the paddle and fire serves.
 
 ### The play screen
 
@@ -271,10 +272,11 @@ Every loop yields.
 
 ### Leaving
 
-Stop and reap the music, free its buffer, hand the display back to the parent, `kFreeScreen`,
-`SYS_EXIT` — the hand-over before the free, because a freed surface that is still the
-displayed one leaves the display pointing at nothing. Sprites need no teardown: they are
-switched off per screen, and the kernel swaps the whole per-task sprite state with the display.
+Stop and reap the music, free its buffer, `SYS_EXIT`. The exit hands the display back to
+another owner while the surface still exists, then releases it — so the quit path frees
+nothing by hand, and a freed surface can never be the displayed one. Sprites need no
+teardown: they are switched off per screen, and the kernel swaps the whole per-task sprite
+state with the display.
 
 ---
 
@@ -282,11 +284,9 @@ switched off per screen, and the kernel swaps the whole per-task sprite state wi
 
 - **Pinned and single-instance.** Pinning is the point: an eviction would cold-restart a live
   game. A second `run grknoid` gets `? already running`.
-- **≈47 of the pool's 109 pages at peak** (19 code + 1 `sprite.lib` + 10 `filesys.lib` + 14
-  `sid.lib` + the three tune windows). `tools/check-pool-budget.ps1` reports **47** for it, the
-  windows included: 19 code + 1 `sprite.lib` + 10 `filesys.lib` + 14 `sid.lib` + a 3-page
-  `kMalloc`.
-- **The joystick is implemented but untested.**
+- **46 of the pool's 113 pages at peak**, margin 67: 18 code + 1 `sprite.lib` + 8
+  `fswrite.lib` + 15 `sid.lib` + 1 `joy.lib` + the 3-page `kMalloc` window block, which is what
+  `tools/check-pool-budget.ps1` reports.
 - **Five levels, then back to level 1** — there is no win screen.
 - **A tie does not displace a hi score**, and **every hi-score save appends**: the filesystem's
   delete is a tombstone, so each save costs a directory slot and 30 fresh bytes, and only

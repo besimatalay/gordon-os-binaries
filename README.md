@@ -1,15 +1,39 @@
 # GordonOS - Binaries
 
-> Preemptive multitasking kernel for the Commodore 64 with REU — **v1.0 beta**
+> Preemptive multitasking kernel for the Commodore 64 with REU — **v1.0pr** (preview)
 
 ![GordonOS booting, banner and shell prompt](docs/img/boot.png)
 
-*A fresh boot: the banner, `gordonOS v1.0b1`, and the shell's first prompt.*
+*A fresh boot: the banner, `gordonOS v1.0pr`, and the shell's first prompt.*
 
 Prebuilt binaries for **GordonOS**, a preemptive multitasking operating
 system kernel for the Commodore 64 with a RAM Expansion Unit (REU). This
 repository contains only the binaries needed to *run* GordonOS - source code
 is not included here.
+
+### What it is for
+
+GordonOS **began as a hobby project and is now a fully featured OS that stands comparison
+with almost any preemptive multitasking OS ever written for the C64.** Preemptive
+scheduling with REU-swapped contexts, a relocatable loader with eviction and residency,
+refcounted shared libraries, a persistent filesystem, 28 bitmap surfaces, sprites whose
+state travels with the display, hardware sprite multiplexing, raster splits and a per-task
+fine scroll — all of it reachable from an ordinary task by calling it.
+
+Its **ethos is the complete antithesis of what the C64 is used for today.** The modern C64
+program is usually one hand-rolled effect: a bespoke raster trick, the timing derived from
+scratch, and an "OS" that is a loading screen. Here the kernel owns the machine, and the
+programmer is **expected — and in several places enforced — to use it.** Raster effects go
+through a frame hook and the kernel's raster splits. Sprite multiplexing is a library.
+Sprites are a shadow that the per-frame commit publishes, so nothing has to poke
+`$D000-$D02E` and nothing can tear. Reinventing any of it is not clever here — it is a task
+fighting the kernel for a register the kernel will overwrite next frame.
+
+What that buys is an OS with **enough in it to carry a serious application**, not just a
+demo that proves it boots. [The tune editor](docs/musedit.md) is a tracker and editor for
+Sidplayer tunes with a 64 KB score in the REU, and
+[GordonPaint](docs/gordonpaint.md) is a 1351 paint program with thirteen tools and an undo
+ring — both ordinary tasks, using the same calls any new program would use.
 
 ## Screenshots
 
@@ -19,7 +43,7 @@ what you get by following the [quick start](quickstart.binaries.md).
 | | |
 |---|---|
 | ![the shell](docs/img/shell-session.png) | ![the task pool](docs/img/pool.png) |
-| `ver`, `me` and `ps` at the shell | `pool`: 109 pool pages, the libraries at the top |
+| `ver`, `me` and `ps` at the shell | `pool`: 113 pool pages, the libraries at the top |
 | ![GordonPaint on a new canvas](docs/img/grpaint-new.png) | ![the editor](docs/img/edit.png) |
 | **GordonPaint**, a new canvas with the band up | the **editor**, status bar and all |
 | ![musedit](docs/img/musedit.png) | ![musedit playing](docs/img/musedit-play.png) |
@@ -30,6 +54,10 @@ what you get by following the [quick start](quickstart.binaries.md).
 | **gfxdemo**: a spider-web weave drawn with `kLine` | **spirog**: a hypotrochoid from an integer sine table |
 | ![sprdemo](docs/img/sprdemo.png) | ![dir *.com](docs/img/dir-com.png) |
 | **sprdemo**: eight sprite balls, per-pixel collision | `dir *.com`: the commands in the image |
+| ![sprmult](docs/img/sprmult.png) | ![ticker](docs/img/ticker.png) |
+| **sprmult**: sixteen balls on the eight hardware slots | **ticker**: the fine scroll moving a message a pixel a frame |
+| ![pan](docs/img/pan.png) | ![bars](docs/img/bars.png) |
+| **pan**: a 640×400 picture as a window on the screen | **bars**: 17 colour bands a frame from raster splits |
 | ![Gordon Basic](docs/img/basic.png) | ![granim](docs/img/granim.gif) |
 | **Gordon Basic** ([language reference](docs/gordonbasic.md)) | **granim**: 360 frames at 24 fps out of the REU |
 
@@ -116,9 +144,10 @@ their own cursor, colors and charset.
 Fully relocatable, reentrant and re-runnable tasks are a major feature: the
 same binary can be loaded into multiple instances at any free address
 (reentrant shares one code copy; re-runnable loads a fresh copy per `run`).
-The system supports up to 24 concurrent tasks, each with its own full 256-byte
-stack and a preserved zero-page region. Cold kernel code (time/filesys/gfx/fp/string/sid/ipc)
-ships as shared `.lib` binaries loaded on demand.
+The system supports up to 20 concurrent tasks, each with its own full 256-byte
+stack and a preserved zero-page region. Cold kernel code ships as thirteen shared `.lib`
+binaries loaded on demand (time, fsread, fswrite, gfx, fp, string, sid, ipc, sprite, mouse,
+joy, screen and the sprite multiplexer).
 
 Key features:
 
@@ -127,8 +156,9 @@ Key features:
 - Dynamic task loader - `run <name>` loads relocatable + reentrant +
   re-runnable task binaries from the REU filesystem at runtime, with pool
   eviction when the pool is full
-- Dynamic kernel libraries - shared `.lib` binaries (time/filesys/gfx/fp/string/sid/ipc/sprite/mouse)
-  loaded on demand
+- Dynamic kernel libraries - shared `.lib` binaries (time, fsread, fswrite, gfx, fp,
+  string, sid, ipc, sprite, mouse, joy, screen, sprmult) loaded on demand, eager or lazy,
+  each counted while a task holds it and freed when the last one lets go
 - Generic kernel heap - task-owned memory blocks preserved across eviction;
   `pool` shows the pool map
 - Gordon Basic (derived from EhBASIC) - full floating-point BASIC with
@@ -147,8 +177,25 @@ Key features:
 - Bitmap graphics - REU-backed bitmap surfaces (28 slots) in hires (320x200)
   and multicolor (160x200); `gfx.lib` draws lines/boxes/circles/flood-fill and
   pixel-positioned text, all MC-aware
+- **Hardware sprites, and multiplexing** - all eight VIC-II sprites through a 39-byte
+  shadow the kernel publishes once a frame in the vertical blank, with per-pixel collision
+  masks; each task's sprite state is saved per task and handed over with the display, so
+  two sprite tasks coexist. `sprmult.lib` puts **sixteen** virtual sprites on those eight
+  slots: it sorts them, splits the ones that overlap into parts, and re-parks the slots
+  down the screen behind the beam at the splits it schedules. `run sprdemo` shows the
+  sprites, `run sprmult` the multiplexing
+- **A frame hook and raster splits** - a task's own code, run from the NMI once per
+  displayed frame and again at every raster line it asks for, with no limit on how many.
+  The kernel turns a **line number** into a CIA #2 timer-B count against the beam's own
+  position, so a split is a line rather than a cycle count, and a line it cannot arm in
+  time is called from the same NMI instead of being missed. `run bars` draws 17 colour
+  bands a frame with it
+- **Per-task fine scroll** - a task sets its own X and Y fine-scroll bits and the kernel
+  applies them below the picture once a frame, so a screen moves a pixel at a time with no
+  seam; the coarse step (shifting the picture one cell) is the only part that waits for the
+  beam. `run ticker` scrolls text, `run pan` a 640×400 picture wider than the screen
 - Thread support - tasks can spawn child threads that share the parent's memory
-- REU filesystem - `format`/`save`/`load`/`del`/`rename`/`copy`/`dir`/`type`/`fsinfo`/`compact`,
+- REU filesystem - `format`/`save`/`load`/`del`/`rename`/`copy`/`dir`/`type`/`fsinfo`/`compact`/`compact check`,
   persists across reboots, and **crosses to the host**: `reufs-gui.py` (a two-pane window) or
   `reufs.py` (a command line) list, copy out and copy in files from Windows, Linux or macOS —
   see *Getting files out of the image* above
@@ -170,7 +217,8 @@ Key features:
 - Dynamic loading of charsets as .fnt files
 - Sprite sheets as .spr files (64-byte frames, frame *N* at file offset *N*×64)
 - **SID Music editor** - `run musedit <tune>` opens a Sidplayer `.mus` from the REU
-  filesystem as a three-voice grid: a note reads as its pitch and its duration on
+  filesystem as a three-voice grid (`<tune>` is a base name of up to 7 characters
+  with no extension: a `.` is refused, since the editor adds `.mus` itself): a note reads as its pitch and its duration on
   one row (`C-4 16`), a playhead driven by the player's own jiffy clock follows the
   music a line at a time, and three coloured dots on an eight-octave piano show
   what each voice is sounding. Editing is by cursor — note keys, armed durations,
@@ -188,7 +236,7 @@ Key features:
   fixed 10,032-byte format. `run grview <name>` is its viewer, and
   `hires.pic`, `mc.pic`, `alf.pic` and `alfgs.pic` ship as samples. It is
   mouse-only and single-instance: its live footprint
-  is 71 of the pool's 109 pages, so a second `run grpaint` gets
+  is 70 of the pool's 113 pages, so a second `run grpaint` gets
   `? already running` rather than evicting the copy being drawn in.
 - **GordonAnim** - `run granim llama` plays a **full-screen animation** out of the
   REU filesystem: 360 multicolour frames at 24 fps (15 seconds), stored as 60
@@ -225,11 +273,12 @@ Key features:
 
 | File            | Size   | Purpose                                     |
 |-----------------|--------|---------------------------------------------|
-| `gordon-os.prg` | ~63 KB | Kernel image (load into VICE)               |
-| `REU.bin`       | 16 MB  | RAM Expansion Unit image (filesystem+tasks) |
+| `gordon-os.prg` | ~62 KB | Kernel image (load into VICE)               |
+| `REU.bin`       | 16 MB  | RAM Expansion Unit image for VICE           |
+| `REU-C64U.bin`  | 16 MB  | the same image for a C64 Ultimate           |
 
-Both files are required: the kernel boots the shell and bundled tasks from
-the REU filesystem.
+The kernel and **one** of the two images are required: it boots the shell and the bundled
+tasks out of the REU filesystem. See *The files* above for what the two images differ in.
 
 ## Run it with VICE
 

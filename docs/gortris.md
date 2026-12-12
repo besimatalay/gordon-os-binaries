@@ -10,8 +10,8 @@
 | **Input** | the keyboard, or a joystick on **control port 2** |
 | **Display** | its own surface, whole screen (row 24 included), own colours |
 | **Files** | `gortris.hi` (3 × 10 bytes); the tune `tetris.mus` |
-| **Libraries** | `filesys.lib` (lazy: the hi-score table) + `sid.lib` (lazy: the music) |
-| **Footprint** | 24 code pages + 10 + 14 + the 3 tune windows ≈ **51 of the pool's 109 pages** |
+| **Libraries** | `fswrite.lib` (lazy: the hi-score table) + `sid.lib` (lazy: the music) + `joy.lib` (lazy: the port-2 stick) |
+| **Footprint** | 24 code + `fswrite.lib` 8 + `sid.lib` 15 + `joy.lib` 1 + a 3-page tune window = **51 of the pool's 113 pages** |
 | **Source** | `src/tasks/dynamic/gortris.inc`, wrapped by `gortris.asm` |
 
 **Provenance.** The game logic is a port of Wiebo de Wit's `wiebow/tetris.c64` (MIT) — the
@@ -89,9 +89,10 @@ times a second.
 | down | soft drop |
 | fire | turn clockwise — and starts a game from the attract/select screens |
 
-The keyboard is read first; the stick only when the keyboard was empty. **This path has
-never been played-tested** — the development machine has no stick — so treat it as
-implemented but unverified.
+The keyboard is read first; the stick only when the keyboard was empty. The port is read
+through ``joy.lib``, which answers only while gortris owns the display, so a stick
+held for another task does not move these pieces. The library's read was tested by hand in
+VICE with a keyset on port 2 (in `grknoid`, which reads it the same way).
 
 ### Pause, and losing the screen
 
@@ -237,9 +238,9 @@ a real C64, and every wait yields.
 
 ### Leaving
 
-`q` → stop and reap the music, hand the display back to the parent (`kSwitchView`), then
-`kFreeScreen`, then `SYS_EXIT`. **The hand-over must come first** — freeing the surface while
-it is the displayed one leaves the display pointing at a gone screen. `kill gortris` from the
+`q` → stop and reap the music, then `SYS_EXIT`. The exit hands the display back to another
+owner while the surface still exists, then releases the surface — so the quit path frees
+nothing by hand, and a freed surface can never be the displayed one. `kill gortris` from the
 shell is the blunt version: the kill cascade clears the SID for a task that declared `sid.lib`,
 so no drone is left behind, but the music child is parked rather than reaped gracefully.
 
@@ -250,10 +251,10 @@ so no drone is left behind, but the music child is parked rather than reaped gra
 - **Pinned and single-instance.** It owns the display and holds its board, so eviction is not
   an option — the loader's restore would restart it cold. A second `run gortris` gets
   `? already running`.
-- **≈51 of the pool's 109 pages while it is live** (24 code + 10 `filesys.lib` + 14 `sid.lib`
-  + the three 256-byte tune windows), and it holds both libraries for the whole session because
-  the hi-score table has to be *written* — which is what `tools/check-pool-budget.ps1` reports:
-  **51** (24 code + 10 `filesys.lib` + 14 `sid.lib` + a 3-page window block).
+- **51 of the pool's 113 pages while it is live**, margin 62 (24 code + 8 `fswrite.lib` + 15
+  `sid.lib` + 1 `joy.lib` + a 3-page tune window block), and it holds its libraries for the
+  whole session because the hi-score table has to be *written* — which is what
+  `tools/check-pool-budget.ps1` reports.
 - **The tune is streamed**, so its size costs nothing: the file stays in the REU and `sid.lib`
   pages it in, three 256-byte windows for the whole session.
 - **No lives, and no lock delay:** a blocked soft drop locks on the next frame, and a piece
@@ -261,7 +262,6 @@ so no drone is left behind, but the music child is parked rather than reaped gra
 - **Levels can pass 9 in play** (the delay floors at 4, and the two-digit printer handles
   0-99); the select screen still caps the choice at 9.
 - **`tetris.mus` must stay loop-free** — the repetition is the player's.
-- **The joystick path is untested.**
 - **Pace is frame-based**, so the game runs ~19 % faster on an NTSC machine; at 400 % speed a
   fall delay of 70 frames saturates rather than scaling further.
 - **No message if the surface cannot be allocated** — it idles, and `ps` is where you find it.

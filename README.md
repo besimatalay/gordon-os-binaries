@@ -1,10 +1,10 @@
 # GordonOS - Binaries
 
-> Preemptive multitasking kernel for the Commodore 64 with REU — **v1.0pr** (preview)
+> Preemptive multitasking kernel for the Commodore 64 with REU — **v1.1pr** (preview)
 
 ![GordonOS booting, banner and shell prompt](docs/img/boot.png)
 
-*A fresh boot: the banner, `gordonOS v1.0pr`, and the shell's first prompt.*
+*A fresh boot: the banner, `gordonOS v1.1pr`, and the shell's first prompt.*
 
 Prebuilt binaries for **GordonOS**, a preemptive multitasking operating
 system kernel for the Commodore 64 with a RAM Expansion Unit (REU). This
@@ -33,7 +33,11 @@ What that buys is an OS with **enough in it to carry a serious application**, no
 demo that proves it boots. [The tune editor](docs/musedit.md) is a tracker and editor for
 Sidplayer tunes with a 64 KB score in the REU, and
 [GordonPaint](docs/gordonpaint.md) is a 1351 paint program with thirteen tools and an undo
-ring — both ordinary tasks, using the same calls any new program would use.
+ring — both ordinary tasks, using the same calls any new program would use. The sound
+library plays the two halves of a six-voice tune on **two SID chips at once** — one
+channel per chip, swapped between jiffies through the REU, with the second chip's address
+published so the OS can silence a chip whose player is gone — and it can also mirror one
+tune onto both chips from a single stream.
 
 ## Screenshots
 
@@ -60,6 +64,8 @@ what you get by following the [quick start](quickstart.binaries.md).
 | **pan**: a 640×400 picture as a window on the screen | **bars**: 17 colour bands a frame from raster splits |
 | ![Gordon Basic](docs/img/basic.png) | ![granim](docs/img/granim.gif) |
 | **Gordon Basic** ([language reference](docs/gordonbasic.md)) | **granim**: 360 frames at 24 fps out of the REU |
+| ![hnydemo](docs/img/hnydemo.png) | |
+| **hnydemo**: the holiday tree, asterisk snowfall and greeting, playing a two-chip fugue | |
 
 ## Guides
 
@@ -225,10 +231,21 @@ Key features:
   rests, row insert across all three voices, a command panel covering every effect
   the format has, jumps by bar, undo/redo — and `SHIFT`+`S` writes the tune back.
   The score is a 64 KB scratch copy in the REU filesystem, so it can be far longer
-  than the 64 KB the original Sidplayer had to share with its own editor. Twelve
-  tunes ship to try it on, including `ringmod`, `syncmod`, `layla` and `daytrip`;
-  `run sidplay <tune>` plays any of them without the editor — see
+  than the 64 KB the original Sidplayer had to share with its own editor. Sixteen
+  tunes ship to try it on, including `ringmod`, `syncmod`, `layla` and `daytrip`,
+  and three six-voice pairs — `axelf`, `jmsbnd` and `fuguegm`, each with its `.str` right
+  channel — which `run sidplay <tune>` plays on **two SID chips**. `run sidplay
+  <tune>` plays any of them without the editor — see
   the [tune editor guide](docs/musedit.md)
+- **Two SID chips** - `sid.lib` plays the two halves of a six-voice tune at once:
+  `<name>.mus` on `$D400` and `<name>.str` on a second chip at `$DE00`, one stream
+  resident and the other waiting in its own REU shadow, swapped between jiffies so
+  both stay in step. `run sidplay <tune>` picks a pair up automatically (three ship:
+  `axelf`, `jmsbnd`, `fuguegm`), `1 0 0 5` **mirrors** one tune onto both chips from
+  a single stream, and `1 0 0 6` plays a pair's right half on the second chip alone.
+  On a one-chip machine a forced pair reports `? no sid2` and the auto path plays the
+  left channel. `run hnydemo` shows it off: a holiday tree with asterisk snow and a
+  greeting, playing the bundled `fuguegm` fugue one half per chip
 - **GordonPaint** - `run grpaint <name>` is the paint program the mouse exists
   for: a canvas in hires (320x200) or multicolour (160x200), a palette and tool
   band over the bottom two cell rows (thirteen tiles plus the four multicolour
@@ -288,6 +305,20 @@ with REU support.
 ```bash
 x64sc -autostartprgmode 1 -speed 200 -reu -reusize 16384 -reuimage /absolute/path/to/REU.bin -reuimagerw gordon-os.prg
 ```
+
+**For two SID chips**, add the two SID options **before** the PRG — VICE reads anything
+after the autostart image as a program argument and aborts:
+
+```bash
+x64sc -autostartprgmode 1 -speed 200 -sidextra 1 -sid2address 0xde00 \
+      -reu -reusize 16384 -reuimage /absolute/path/to/REU.bin -reuimagerw gordon-os.prg
+```
+
+`-sidextra` counts **extra** chips (`1` = two in total) and `$DE00` is the SID Symphony
+address the player writes; in the GUI it is *SID settings* → **Second SID** and its base
+address. Then `run sidplay axelf` and `run sidplay jmsbnd` play the two bundled
+six-voice pairs, one channel per chip. A one-chip machine is a supported state too: a
+forced pair reports `? no sid2` and the auto path plays the left channel alone.
 
 > **A black screen, with `AUTOSTART: Entered ROM at $e5d1` in the console, means
 > `-autostartprgmode 1` is missing.** VICE's default autostart loads the PRG through the

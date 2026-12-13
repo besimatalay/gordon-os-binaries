@@ -11,7 +11,7 @@
 | **Display** | its own surface, whole screen (row 24 included), own colours |
 | **Files** | `gortris.hi` (3 × 10 bytes); the tune `tetris.mus` |
 | **Libraries** | `fswrite.lib` (lazy: the hi-score table) + `sid.lib` (lazy: the music) + `joy.lib` (lazy: the port-2 stick) |
-| **Footprint** | 24 code + `fswrite.lib` 8 + `sid.lib` 15 + `joy.lib` 1 + a 3-page tune window = **51 of the pool's 113 pages** |
+| **Footprint** | 24 code + `fswrite.lib` 8 + `sid.lib` 17 + `joy.lib` 1 + a 3-page tune window = **53 of the pool's 113 pages** |
 | **Source** | `src/tasks/dynamic/gortris.inc`, wrapped by `gortris.asm` |
 
 **Provenance.** The game logic is a port of Wiebo de Wit's `wiebow/tetris.c64` (MIT) — the
@@ -251,7 +251,7 @@ so no drone is left behind, but the music child is parked rather than reaped gra
 - **Pinned and single-instance.** It owns the display and holds its board, so eviction is not
   an option — the loader's restore would restart it cold. A second `run gortris` gets
   `? already running`.
-- **51 of the pool's 113 pages while it is live**, margin 62 (24 code + 8 `fswrite.lib` + 15
+- **53 of the pool's 113 pages while it is live**, margin 60 (24 code + 8 `fswrite.lib` + 17
   `sid.lib` + 1 `joy.lib` + a 3-page tune window block), and it holds its libraries for the
   whole session because the hi-score table has to be *written* — which is what
   `tools/check-pool-budget.ps1` reports.

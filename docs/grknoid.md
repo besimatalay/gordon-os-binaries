@@ -12,7 +12,7 @@
 | **Display** | its own hires bitmap surface, whole screen, border blue |
 | **Files** | `grknoid.hi` (3 × 10 bytes); the sheets `gkpad.spr` / `gkball.spr`; the tunes `katmand.mus`, `immig.mus`, `firstdt.mus` |
 | **Libraries** | `sprite.lib` (eager) + `fswrite.lib`, `sid.lib` and `joy.lib` (lazy) |
-| **Footprint** | 18 code + `sprite.lib` 1 + `fswrite.lib` 8 + `sid.lib` 15 + `joy.lib` 1 + a 3-page tune window = **46 of the pool's 113 pages** |
+| **Footprint** | 18 code + `sprite.lib` 1 + `fswrite.lib` 8 + `sid.lib` 17 + `joy.lib` 1 + a 3-page tune window = **48 of the pool's 113 pages** |
 | **Source** | `src/tasks/dynamic/grknoid.inc`, wrapped by `grknoid.asm` |
 
 **Provenance.** Unlike `gortris`, nothing here is ported: the game, the art and the chrome
@@ -284,8 +284,8 @@ state with the display.
 
 - **Pinned and single-instance.** Pinning is the point: an eviction would cold-restart a live
   game. A second `run grknoid` gets `? already running`.
-- **46 of the pool's 113 pages at peak**, margin 67: 18 code + 1 `sprite.lib` + 8
-  `fswrite.lib` + 15 `sid.lib` + 1 `joy.lib` + the 3-page `kMalloc` window block, which is what
+- **48 of the pool's 113 pages at peak**, margin 65: 18 code + 1 `sprite.lib` + 8
+  `fswrite.lib` + 17 `sid.lib` + 1 `joy.lib` + the 3-page `kMalloc` window block, which is what
   `tools/check-pool-budget.ps1` reports.
 - **Five levels, then back to level 1** — there is no win screen.
 - **A tie does not displace a hi score**, and **every hi-score save appends**: the filesystem's

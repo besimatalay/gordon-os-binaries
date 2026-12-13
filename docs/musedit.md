@@ -1,9 +1,12 @@
 # `musedit` — writing music on GordonOS
 
 `musedit` is GordonOS's music editor. It writes and edits COMPUTE!'s Enhanced Sidplayer
-tunes — the `.mus` files that `sidplay`, `godzi`, `gortris` and `grknoid` play — and it auditions
+tunes — the `.mus` files that [`sidplay`](sidplay.md), `godzi`, `gortris` and `grknoid` play — and it auditions
 them through the very same player those tasks use, so what you hear while you work is what will
-ship.
+ship. **Stereo SID is supported as well**: a tune can be a *pair*, a `.mus` half and a `.str` half
+played together, one on each of the machine's two SID chips, and `musedit` edits both halves and
+auditions the pair exactly as it will be heard — see
+[A tune in two halves](#a-tune-in-two-halves).
 
 The file is never converted. `musedit` opens the `.mus` image exactly as it is, works out when each
 event plays, and draws that as a three-lane tracker grid: the tune's own time running down the
@@ -36,6 +39,7 @@ C64 could not. (`sidplay` is the simple case: it loads the one tune it is given 
 - [Moving around](#moving-around)
 - [Entering notes](#entering-notes)
 - [Editing the timeline](#editing-the-timeline)
+- [A tune in two halves](#a-tune-in-two-halves)
 - [Playing](#playing)
 - [Commands: envelopes, waveforms, vibrato, filter and the rest](#commands-envelopes-waveforms-vibrato-filter-and-the-rest)
 - [A few habits that make a tune sound better](#a-few-habits-that-make-a-tune-sound-better)
@@ -62,9 +66,10 @@ run musedit commodo
 
 That opens `commodo.mus` from the REU filesystem. **The name is a base name of at most 7
 characters, with no `.`**: the editor appends `.mus`, and the working files it builds beside it
-are `<base>.wrk` and `<base>.tmp`. A name that does not exist starts a **new tune** — three
-voices holding nothing but their `HLT`, an empty description and the usual load address — so
-`run musedit mysong` is how you begin from scratch.
+are `<base>.wrk` and `<base>.tmp` — plus `<base>.wrs`, the second half's working copy, when the
+tune is a pair (see [A tune in two halves](#a-tune-in-two-halves)). A name that does not exist
+starts a **new tune** — three voices holding nothing but their `HLT`, an empty description and the
+usual load address — so `run musedit mysong` is how you begin from scratch.
 
 ```
 run musedit
@@ -72,7 +77,7 @@ run musedit toolongnm
 run musedit commodo.mus
 ```
 
-are refused on a screen of their own with the usage line, `? name - run musedit <name>`, and
+are refused on a screen of their own with the usage line, `? name - run musedit <name> [2]`, and
 `up to 7 chars, no extension` on the next line. Press any key to go back to the shell. The `.` is
 refused rather than stripped because the suffix is added by the editor: telling it
 `commodo.mus` would otherwise save to `commodo.mus.mus`, and open a *new* tune while the file
@@ -99,6 +104,7 @@ If you would rather learn by doing than by reading, this is the whole loop:
 | remove a note and close the gap | `SHIFT`+`INST/DEL` |
 | change the instrument or add vibrato | put the cursor on the note's row and press `C` |
 | take the last thing back | `Z` |
+| see and edit the tune's other half | `V` |
 | save | `SHIFT`+`S` |
 | leave | `Q` |
 
@@ -126,7 +132,9 @@ DUR 16 TIE PLY RST INS DEL CMD UND SAV Q      <- row 24: the control bar
 ### Row 0 — the head
 
 `commodo  TEM 160  BAR 1 R0` is the tune's name, the **tempo in force at the cursor's row** in
-decimal, and the bar and row the cursor is on. When the music is playing those last two are what
+decimal, and the bar and row the cursor is on. A tune that has a second half says which half is on
+screen with an `L` or an `R` right after the name — `axelf L TEM 112 BAR 1 R0` — see
+[A tune in two halves](#a-tune-in-two-halves). When the music is playing those last two are what
 the playhead is following, so they are the fastest way to tell where you are in a long tune. When
 the pointer is over a piano key, or the cursor stands on a note, the right-hand end of the row also
 names that pitch — `C-4`, `C#4` — so you always know what a click will write.
@@ -633,6 +641,68 @@ skips it the same way, so a converted tune can show every one of its bars while 
 note. Such a pair is left exactly as it is, but **musedit will not write a new one**: a length the
 tempo grants is always stored under a byte the player grants, and the 64th therefore arms as `$20`
 — on a 64th the dot is the encoding, not a longer note.
+
+## A tune in two halves
+
+A tune can be **two files**: `<base>.mus` for the left channel, played on the first SID, and
+`<base>.str` for the right channel, played on a second SID chip at `$DE00`. The pair is a pair
+because both files are there — the same test `sidplay` makes — so there is nothing to declare and
+nothing that can disagree with the filesystem. A tune with no `<base>.str` is an ordinary
+single-chip tune and the editor treats it exactly as it always has.
+
+When the tune is a pair, **`V` puts the other half on screen**, and the head says which one you are
+looking at — `L` for the left channel, `R` for the right:
+
+```
+axelf L TEM 112 BAR 1 R0      the left channel's music, on the first SID
+axelf R TEM 112 BAR 1 R0      the right channel's
+```
+
+That is the whole of it: after `V` the grid, the cursor, every key and `SHIFT`+`S` act on the half
+you can see — but `SPACE` acts on the pair. The two halves are independent tunes in the same
+three-voice format — they can differ in length, tempo and content — and each keeps its own working
+copy (`<base>.wrk` and `<base>.wrs`), so switching away and back does not lose what you have not
+saved yet. Both working copies are opened when the tune is, so the first `SPACE` plays the pair
+whether or not you have looked at the right half yet.
+
+**A switch keeps your place**: `V` shows the other half at the same row, with the cursor on the
+same line, so pressing it twice puts you back exactly where you were — the two channels of a pair
+are read against each other, and a switch that jumped to the top would lose the comparison. The
+only exception is a half that ends above the row you are on: it has nothing there to show, so it
+opens at its own top instead.
+
+Two things follow from "the half on screen is the tune you edit":
+
+- **A save writes both halves**: the one you are looking at, and the other one as well if
+  it has changes that are not on disk yet — so one `SHIFT`+`S` is enough however you left
+  the two. A half you have not touched has no file written for it, which is why a
+  single-chip tune never grows a `.str` of its own.
+- **`SPACE` plays both channels of a pair at once** — the left on `$D400`, the right on the
+  second chip — so what you hear is the tune as a listener will, whichever half you happen
+  to be editing. A single-chip tune plays on `$D400` alone. `V` is refused while the music
+  runs (`? stop first`): the player is paging the working copies, and a switch rebuilds the
+  view the playhead is following.
+
+The right channel is played on the **second SID chip at `$DE00`** — the SID Symphony address
+every GordonOS player uses — so hearing the pair needs a machine with two chips (what VICE is
+given here) and a tune whose `R` half has something in it. The left channel always plays on
+`$D400`. Because a pair plays from windows the editor shares with its own player, the second
+stream refills them after each swap of the two: the music costs three pages of pool, not six,
+which is what makes it affordable while the editor is running.
+
+`Q` knows about both halves too: leaving with unsaved changes on the half that is *not* on
+screen warns exactly as it does for the one that is.
+
+Undo is per half as well: the history belongs to the image the edits were made in, so `V` starts the
+other half with an empty one and `Z` never patches the wrong tune.
+
+On a single-chip tune `V` answers `? no .str` and changes nothing.
+
+**To start a pair from nothing**, ask for one: `run musedit mysong 2` builds *both* halves —
+half `1` with the blank tune a new name always gets, half `2` with an empty one — and the
+pair exists as files from the first save. (`run musedit mysong` on a name with no files
+starts an ordinary single-chip tune, and a `<base>.str` that appears beside an existing
+`<base>.mus` makes that tune a pair the next time it is opened, whichever way it was made.)
 
 ## Playing
 
@@ -1851,8 +1921,9 @@ out from under the music, so every action that must not run during a pass says t
 quit with unsaved changes: the status line warns with `? unsaved - q again`, and you either
 `SHIFT`+`S` to save or `Q` again to discard them.
 
-While you edit, the tune you are working on lives in a scratch copy called `<name>.wrk`; the
-`<name>.mus` itself is only touched by a save. The scratch is removed when you quit, so it does not
+While you edit, the tune you are working on lives in a scratch copy called `<name>.wrk` (and
+`<name>.wrs` for a pair's second half); the `<name>.mus` and `<name>.str` themselves are only
+touched by a save. The scratches are removed when you quit, so they do not
 clutter `dir` — and because a deletion only tombstones a file's space, the REU filesystem gives that
 space back when you run `compact`.
 
@@ -1871,7 +1942,7 @@ Every message the editor can print, and what to do about it:
 
 | message | meaning |
 |---|---|
-| `? name - run musedit <name>` | no name given, the name is too long, or it carries a `.` — any extension is refused (`up to 7 chars, no extension` on the next line) |
+| `? name - run musedit <name> [2]` | no name given, the name is too long, or it carries a `.` — any extension is refused (`up to 7 chars, no extension` on the next line) |
 | `? already running` | another `musedit` is resident |
 | `? sid.lib in use` | another task has `sid.lib` loaded (a player is running) — printed by the shell before `musedit` starts; stop the player first |
 | `? no space` | the pool cannot hold the tune's new size; nothing was changed |
@@ -1896,6 +1967,7 @@ Every message the editor can print, and what to do about it:
 | `? no mouse - mouse 1351 first` | the system has no 1351: run `mouse 1351` from the shell, then start the editor again |
 | `? no fs` | the REU image has no filesystem signature — the shipped image always has one, so this is another build or a wiped image: put the shipped image back |
 | `? no scratch` | the scratch copy `<name>.wrk` could not be opened or made — it is 255 pages, 65,280 bytes, so the REU filesystem needs that much free — or the tune is larger than it can hold |
+| `? no .str` | `V` on a tune with no `<base>.str` beside it: the tune has one half, so there is nothing to switch to |
 | `? dir full` | the REU filesystem's directory has no free record for a new file — delete a file you no longer need, then save again |
 | `? write failed` | the REU filesystem refused a transfer: a save failed part way (the working file still holds the image, so save again), or a page of the working copy could not be moved, which means the edit on screen may not be in the file — save soon and check the result |
 | `? not a valid .mus file` | the file is either too short to hold a tune header, or one of its voices does not end on its `01 4F` terminator — a stream of two-byte commands that ends anywhere else has lost or gained a byte, so every pair after that point would read as a command the tune never wrote |
@@ -2060,8 +2132,8 @@ And the format's own ceilings, which you will meet long after the two above:
 - **24 phrases** (`CALL`/`DEF` 0–23), each with a fixed-size per-voice call stack, so nesting has a
   ceiling and a call one frame too deep is refused.
 - **`MS#` up to 999** — four values of the command byte's high bits.
-- **A 7-character tune name**, because the editor appends `.mus` (or `.wrk`) to it and the REU
-  filesystem's names stop at 11 characters.
+- **A 7-character tune name**, because the editor appends `.mus` (or `.str`, `.wrk`, `.wrs`,
+  `.tmp`) to it and the REU filesystem's names stop at 11 characters.
 
 ## Appendix: instrument recipes
 

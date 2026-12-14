@@ -105,12 +105,12 @@ conversion of *Caminandes 1: "Llama Drama"* — see `NOTICE` for the credit.
 ## `.com` command tasks
 
 Each command runs on the shell's shared screen and exits when done.
-All 24 are bundled in the REU image:
+All 25 are bundled in the REU image:
 
 | File | Usage | What it does |
 |---|---|---|
 | `ps.com` | `ps` | List tasks: `id pri addr size name` per ALIVE task |
-| `dir.com` | `dir [/w\|/p] [pattern]` | List REU FS files: name + size, footer `N file(s) $xxxx free`. `/w` = two columns per line, `/p` = pause every 24 lines, `pattern` = wildcard filter (`*` any run, `?` any single character) — e.g. `dir *.com` or `dir /w *.tsk` |
+| `dir.com` | `dir [/w\|/p] [pattern]` | List REU FS files: name + size, footer `N file(s) $xxxx free`. `/w` = two columns per line, `/p` = pause every 24 lines, `pattern` = wildcard filter (`*` any run, `?` any single character) — e.g. `dir *.com` or `dir /w *.tsk`. A `*` straight after the size marks a read-only file (`basic.msg   $0456*`) |
 | `time.com` | `time [hhmmss [am\|pm]]` | Show the clock, or set it |
 | `kill.com` | `kill <id>` | Kill a task (cascades to its thread-spawned children). If the task — or the task that spawned it — declared **`sid.lib`**, the SID is silenced afterwards: a killed player never runs its own hush, so the chip would otherwise hold its last note |
 | `pause.com` | `pause <id>` | Pause a task |
@@ -121,7 +121,8 @@ All 24 are bundled in the REU image:
 | `setfont.com` | `setfont <name>` | Load `<name>.fnt` from the REU FS into `FONT_BASE` (switches the system font; base name ≤ 7 chars) |
 | `rename.com` | `rename <old> <new>` | Rename an REU FS file |
 | `copy.com` | `copy <src> <dst>` | Copy an REU FS file under a new name (streams through a 4-page C64 scratch buffer; destination must not already exist) |
-| `del.com` | `del <pattern>` | Delete every REU FS file matching a wildcard pattern (`*` any run, `?` any single char); a plain name deletes exactly that file |
+| `del.com` | `del <pattern>` | Delete every REU FS file matching a wildcard pattern (`*` any run, `?` any single char); a plain name deletes exactly that file. A read-only file is refused and named (`? basic.msg is read-only`) — the files an image is built with carry that bit; `attrib -r <name>` clears it |
+| `attrib.com` | `attrib [+r\|-r] [pattern]` | Show or set the REU FS read-only attribute. Bare `attrib` lists every file with `read-only` or `writable`; `+r` makes the matching files read-only (`del` and `rename` then refuse them); `-r` makes them writable again. `pattern` is a wildcard like `dir`'s |
 | `compact.com` | `compact`, `compact check` | `compact check` is the same walk read-only: it prints the file and deleted-slot counts and the bytes `compact` would reclaim, and names the slot and offset if the directory is inconsistent (`? fs corrupt at slot N`), changing nothing (`fstest` and `compact check` are the two safe things to run on an image you are unsure of). Reclaim REU FS space. `del` only tombstones a file — its bytes and its directory slot leak permanently — so `compact` packs the live files down to the front, frees the tombstone slots and resets the allocator so the free-space figure `dir` shows is accurate. Refuses to run while any other task is alive: it prints `? busy - N task(s) must be killed` and lists them (kill them first — a task saving mid-compaction would be overwritten). Can take a few seconds; nothing is erased |
 | `banner.com` | `banner <file> <row> <col>` | Draw a `.bnr` custom-glyph banner at (row, col) on the shell's screen (base name ≤ 7 chars) |
 | `sidrst.com` | `sidrst` | Reset the SID chip (zeroes `$D400`–`$D418`). The manual fallback for a stuck note: `kill` already clears the chip when the victim (or its spawner) declared `sid.lib`, so this is for a task that died another way, or for a SID left sounding by something that declared nothing |

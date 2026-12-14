@@ -221,7 +221,8 @@ class App:
         entries = sorted(self.fs.entries(), key=lambda e: e.name.lower())
         for e in entries:
             tree.insert("", "end", iid=str(e.slot),
-                        values=(e.name, fmt_size(e.size), e.offset))
+                        values=(e.name + (" *" if e.readonly else ""),
+                                fmt_size(e.size), e.offset))
         self.info.configure(
             text="%d file(s) -- %s of %s used, %s free"
                  % (len(entries), fmt_size(self.fs.next_free),

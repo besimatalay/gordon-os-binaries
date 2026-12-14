@@ -14,7 +14,7 @@ for this, not recalled -- Rule 9):
                     image byte = offset + $5D000, so a bank wrap happens at
                     offsets ending $3000, not $0000
 
-    entry  +0      flags; bit 7 = deleted
+    entry  +0      flags; bit 7 = deleted, bit 6 = read-only
            +1..+16 name, space padded, SCREEN CODES, at most 11 used
            +17..  data offset, 24-bit
            +20..  size, 16-bit (so 65,535 bytes is the most one file can hold)
@@ -45,6 +45,8 @@ leaves an image the machine would have produced itself:
   * the first slot whose two size bytes are both 0 is used. A TOMBSTONE is NOT
     reused: delete sets bit 7 and blanks the name but keeps the extent, so the
     space comes back only through `compact` on the machine
+  * a READ-ONLY entry (flags bit 6) is refused by delete and by rename, as the
+    machine's `del` and `rename` refuse it; replacing one needs `force`
   * data is appended at nextFreeOffset, which then advances by the size
   * the space check is nextFreeOffset + size <= capacity, exact fit allowed
 
@@ -116,6 +118,8 @@ E_OFFSET = 17
 E_SIZE = 20
 H_OFFSET = 17
 H_CAPACITY = 20
+F_DELETED = 0x80                 # flags bit 7: tombstone
+F_READONLY = 0x40                # flags bit 6: the image was built with it; no delete/rename
 
 MAX_FILE = 0xFFFF
 
@@ -129,7 +133,7 @@ VICE_PROGRAMS = {
 class FsError(Exception):
     """A refused operation. `code` matches the kernel's kReuSave errors where
     one exists: 0 duplicate, 1 no space, 2 directory full, 3 name too long,
-    4 empty name."""
+    4 empty name, 8 read-only."""
 
     def __init__(self, message, code=None):
         super().__init__(message)
@@ -285,19 +289,21 @@ def default_image():
 
 # --- the image --------------------------------------------------------------
 class Entry:
-    __slots__ = ("slot", "name", "offset", "size", "deleted")
+    __slots__ = ("slot", "name", "offset", "size", "deleted", "readonly")
 
-    def __init__(self, slot, name, offset, size, deleted):
+    def __init__(self, slot, name, offset, size, deleted, readonly=False):
         self.slot = slot
         self.name = name
         self.offset = offset
         self.size = size
         self.deleted = deleted
+        self.readonly = readonly
 
     def __repr__(self):
-        return "Entry(%d, %r, %d, %d%s)" % (
+        return "Entry(%d, %r, %d, %d%s%s)" % (
             self.slot, self.name, self.offset, self.size,
-            ", deleted" if self.deleted else "")
+            ", deleted" if self.deleted else "",
+            ", read-only" if self.readonly else "")
 
 
 class ReuImage:
@@ -361,10 +367,10 @@ class ReuImage:
         base = self._slot_base(slot)
         flags = self.data[base + E_FLAGS]
         raw = self.data[base + E_NAME:base + E_NAME + NAME_FIELD]
-        deleted = bool(flags & 0x80) or not any(b not in (0, 0x20) for b in raw)
+        deleted = bool(flags & F_DELETED) or not any(b not in (0, 0x20) for b in raw)
         return Entry(slot, decode_name(raw), self._read24(base + E_OFFSET),
                      self.data[base + E_SIZE] | (self.data[base + E_SIZE + 1] << 8),
-                     deleted)
+                     deleted, bool(flags & F_READONLY))
 
     def entries(self, include_deleted=False):
         """Every entry, in slot order. A slot is dead when bit 7 is set or the
@@ -399,7 +405,7 @@ class ReuImage:
                           "the image" % (name, e.size, e.offset))
         return bytes(self.data[start:end])
 
-    def put(self, name, blob, overwrite=False):
+    def put(self, name, blob, overwrite=False, readonly=False, force=False):
         """Add a file, appended the way the OS appends one.
 
         `overwrite` deletes the live entry of that name first, which is what a
@@ -415,7 +421,11 @@ class ReuImage:
         A name over NAME_MAX is stored under `fit_name(name)`, and a character
         the C64 keyboard cannot type is dropped first (`clean_name`), so a
         transfer never needs the host file renamed by hand. Either way the
-        caller can say what happened with `name_report`."""
+        caller can say what happened with `name_report`.
+
+        `readonly` sets the entry's read-only bit (what tools/build-reu.ps1
+        sets on the files an image is built with), and replacing a read-only
+        entry needs `force`, the same refusal the machine's delete makes."""
         wanted = name
         name = store_name(name)
         if wanted and not name:
@@ -431,6 +441,10 @@ class ReuImage:
         if existing is not None and not overwrite:
             raise FsError("'%s' is already in the image (slot %d); delete "
                           "it first, or use overwrite" % (name, existing.slot), 0)
+        if existing is not None and existing.readonly and not force:
+            raise FsError("'%s' is read-only: the image was built with it, and "
+                          "the machine refuses to delete or rename it. Pass "
+                          "force to replace it anyway" % name, 8)
 
         # The slot search comes before the delete: a tombstone keeps its extent,
         # so deleting does NOT free a slot and cannot make room here.
@@ -459,11 +473,11 @@ class ReuImage:
                           % (stop, len(self.data)))
 
         if existing is not None:
-            self.delete(name)          # nothing below this line can refuse
+            self.delete(name, force=True)   # nothing below this line can refuse
 
         self.data[start:stop] = blob
         base = self._slot_base(slot)
-        self.data[base + E_FLAGS] = 0
+        self.data[base + E_FLAGS] = F_READONLY if readonly else 0
         padded = encode_name(name).ljust(NAME_FIELD, b"\x20")
         self.data[base + E_NAME:base + E_NAME + NAME_FIELD] = padded
         self._write24(base + E_OFFSET, offset)
@@ -474,14 +488,22 @@ class ReuImage:
         self.next_free = end
         return slot
 
-    def delete(self, name):
+    def delete(self, name, force=False):
         """Tombstone `name`: set bit 7 and blank the name, keeping the extent,
-        which is what fsxDelete does."""
+        which is what fsxDelete does.
+
+        A read-only entry is refused the way the machine's delete refuses it;
+        `force` takes the bit away with it (the host's way out, since an image
+        has no `format` of its own other than rebuilding it)."""
         e = self.find(name)
         if e is None:
             raise FsError("no such file in the image: %s" % name)
+        if e.readonly and not force:
+            raise FsError("'%s' is read-only: the image was built with it, and "
+                          "the machine refuses to delete or rename it. Pass "
+                          "force to delete it anyway" % name, 8)
         base = self._slot_base(e.slot)
-        self.data[base + E_FLAGS] |= 0x80
+        self.data[base + E_FLAGS] = (self.data[base + E_FLAGS] & ~F_READONLY) | F_DELETED
         self.data[base + E_NAME:base + E_NAME + NAME_FIELD] = b"\x20" * NAME_FIELD
         self.dirty = True
         return e
@@ -549,7 +571,7 @@ class ReuImage:
             done.append((e.name, e.size))
         return done
 
-    def import_from(self, directory, overwrite=False):
+    def import_from(self, directory, overwrite=False, force=False):
         """Add every regular file in `directory` (no recursion: the filesystem
         has no directories either). Returns [(HOST NAME, NAME AS STORED, bytes)]
         -- the two names differ when a character was dropped or the name cut."""
@@ -560,7 +582,7 @@ class ReuImage:
                 continue
             with open(path, "rb") as fh:
                 blob = fh.read()
-            self.put(name, blob, overwrite=overwrite)
+            self.put(name, blob, overwrite=overwrite, force=force)
             done.append((name, store_name(name), len(blob)))
         return done
 
@@ -735,6 +757,43 @@ def _selftest():
             lambda: scratch.put("~|`", b"x"), 4)
     os.unlink(under_path)
 
+    # read-only entries: flags bit 6. `put(readonly=True)` sets it, delete and
+    # replace refuse with the kernel's code and leave the entry alone, and
+    # `force` is the host's way past -- the machine's way is `format`.
+    ro_path = os.path.join(tempfile.gettempdir(), "reufs-selftest-ro.bin")
+    rob = bytearray(DATA_BASE + 4096)
+    rob[DIR_BASE + 1] = SIGNATURE
+    rob[DIR_BASE + H_CAPACITY + 1] = 0x10                # capacity 4096
+    with open(ro_path, "wb") as fh:
+        fh.write(rob)
+    ro = ReuImage(ro_path)
+    ok("put a read-only entry",
+       ro.put("sys.dat", b"KEEP", readonly=True) == 1)
+    ok("the entry reads back read-only",
+       ro.find("sys.dat").readonly and ro.raw_entry(1).readonly)
+    ok("its flags byte is bit 6 and nothing else",
+       ro.data[DIR_BASE + ENTRY_SIZE] == F_READONLY)
+    ok("a plain put leaves the bit clear",
+       ro.put("usr.dat", b"U") == 2 and not ro.raw_entry(2).readonly)
+    refuses("delete a read-only entry", lambda: ro.delete("sys.dat"), 8)
+    refuses("replace a read-only entry",
+            lambda: ro.put("sys.dat", b"NEW", overwrite=True), 8)
+    ok("...and the read-only entry is untouched",
+       ro.find("sys.dat") is not None and ro.get("sys.dat") == b"KEEP")
+    ok("a writable entry still deletes",
+       ro.delete("usr.dat").name == "usr.dat")
+    ok("force replaces a read-only entry",
+       ro.put("sys.dat", b"NEW", overwrite=True, readonly=True, force=True) == 3)
+    ok("...and the replacement keeps the bit",
+       ro.find("sys.dat").readonly and ro.get("sys.dat") == b"NEW")
+    ro.save()
+    ok("the bit survives a reload",
+       ReuImage(ro_path).find("sys.dat").readonly)
+    ok("force deletes a read-only entry",
+       ro.delete("sys.dat", force=True).name == "sys.dat"
+       and ro.find("sys.dat") is None)
+    os.unlink(ro_path)
+
     for p in (path,):
         try:
             os.unlink(p)
@@ -769,7 +828,8 @@ def main(argv=None):
     ap.add_argument("-i", "--image", default=None,
                     help="the REU image (default: this repo's reu/REU.bin)")
     ap.add_argument("--force", action="store_true",
-                    help="allow a change while a VICE emulator is running")
+                    help="allow a change while a VICE emulator is running, or "
+                         "replacement/deletion of a read-only entry")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("ls", help="list the filesystem")
@@ -781,6 +841,10 @@ def main(argv=None):
     p.add_argument("--name", default=None,
                    help="the name to store it under (default: the file's own). "
                         "A name over 11 characters is cut to fit, extension kept")
+    p.add_argument("--readonly", action="store_true",
+                   help="store the entry read-only (the machine will refuse "
+                        "to delete or rename it, as it does for the files an "
+                        "image is built with)")
     p = sub.add_parser("rm", help="delete one file")
     p.add_argument("name")
     p = sub.add_parser("export", help="write every file into a directory")
@@ -798,7 +862,9 @@ def main(argv=None):
         if args.cmd == "ls":
             entries = fs.entries()
             for e in sorted(entries, key=lambda x: x.name.lower()):
-                print("%-14s %8s  offset %d" % (e.name, _fmt(e.size), e.offset))
+                print("%-14s %8s  offset %d%s"
+                      % (e.name, _fmt(e.size), e.offset,
+                         "  read-only" if e.readonly else ""))
             print("%d file(s), %s used of %s, %s free"
                   % (len(entries), _fmt(fs.next_free), _fmt(fs.capacity),
                      _fmt(fs.free)))
@@ -814,13 +880,15 @@ def main(argv=None):
             for line in name_report(wanted):
                 print(line)
             stored = store_name(wanted)
-            slot = fs.put(stored, blob, overwrite=True)
+            slot = fs.put(stored, blob, overwrite=True,
+                          readonly=args.readonly, force=args.force)
             fs.save(force=args.force)
             note = "" if stored == wanted else " as '%s'" % stored
-            print("put '%s'%s (%s) in slot %d"
-                  % (wanted, note, _fmt(len(blob)), slot))
+            print("put '%s'%s (%s) in slot %d%s"
+                  % (wanted, note, _fmt(len(blob)), slot,
+                     " read-only" if args.readonly else ""))
         elif args.cmd == "rm":
-            e = fs.delete(args.name)
+            e = fs.delete(args.name, force=args.force)
             fs.save(force=args.force)
             print("deleted %s (slot %d; the space returns with `compact`)"
                   % (e.name, e.slot))
@@ -828,7 +896,7 @@ def main(argv=None):
             done = fs.export_to(args.dir, overwrite=True)
             print("exported %d file(s) to %s" % (len(done), args.dir))
         elif args.cmd == "import":
-            done = fs.import_from(args.dir, overwrite=True)
+            done = fs.import_from(args.dir, overwrite=True, force=args.force)
             fs.save(force=args.force)
             for host, stored, size in done:
                 if host != stored:

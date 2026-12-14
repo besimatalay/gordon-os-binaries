@@ -50,7 +50,9 @@ with the following changes:
 
 **Added** (GordonOS integration):
 
-- `dir` — list the REU filesystem.
+- `dir` — list the REU filesystem: name padded to 11 columns, then the decimal size
+  right-aligned in five columns, then `*` on an entry that is read-only (the flag
+  `attrib +r` sets; `del` and `rename` refuse such a file).
 - `exit` — leave BASIC and return to the shell.
 - A full **bitmap graphics** command set: `mode`, `pen0`–`pen3`, `cls`,
   `plot`, `line`, `box`, `fillbox`, `circle`, `ellipse`, `flood`,

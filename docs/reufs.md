@@ -86,7 +86,7 @@ cannot leave half of its work staged.
 ```
 python3 reufs.py ls
 python3 reufs.py get <name> <host-file>
-python3 reufs.py put <host-file> [--name <name>]
+python3 reufs.py put <host-file> [--name <name>] [--readonly]
 python3 reufs.py rm <name>
 python3 reufs.py export <host-directory>
 python3 reufs.py import <host-directory>
@@ -96,14 +96,16 @@ python3 reufs.py selftest
 | Option | Meaning |
 |---|---|
 | `-i`, `--image <path>` | Work on another image (default: the one beside the script) |
-| `--force` | Allow a change while VICE runs |
+| `--force` | Allow a change while VICE runs, or replacement/deletion of a read-only entry |
+| `--readonly` | (`put`) store the entry with the read-only bit set |
 
-`ls` prints one line per file and a total:
+`ls` prints one line per file and a total; a read-only entry says so:
 
 ```
-musedit.tsk       22.0 KB  offset 96385
+musedit.tsk       22.0 KB  offset 96385  read-only
+commodo.mus        1.7 KB  offset 236973
 ...
-164 file(s), 3856.0 KB used of 15500.0 KB, 11644.0 KB free
+165 file(s), 3856.0 KB used of 15500.0 KB, 11644.0 KB free
 ```
 
 `put` and `import` **replace silently** — they are for scripts, where a prompt
@@ -167,7 +169,7 @@ first, the command line (which replaces silently) does not.
 ```python
 import reufs
 fs = reufs.ReuImage("REU.bin")     # reads the whole image
-for e in fs.entries():             # Entry(slot, name, offset, size, deleted)
+for e in fs.entries():             # Entry(slot, name, offset, size, deleted, readonly)
     print(e.name, e.size)
 blob = fs.get("immig.wrk")
 fs.put("mine.mus", blob)           # appends, as the OS does
@@ -200,11 +202,12 @@ the host is one the machine could have written itself.
 | **No duplicates** | A live name appears once. Replace means delete-then-add. |
 | **Where data goes** | Appended at `nextFreeOffset`, which then advances by the size. The first slot whose two size bytes are zero is used. |
 | **Tombstones** | Delete sets bit 7 and blanks the name but **keeps the extent**, so the space returns only when `compact` runs on the machine. The host tools never compact. |
+| **Read-only** | Flags bit 6: the files `tools/build-reu.ps1` seeds carry it (except the tunes), and the machine's `del` and `rename` refuse them. `put`/`rm` refuse one with code 8 too unless `--force`, which is the host's way past — the machine's is `attrib` or `format`. |
 | **Slots** | 511 usable entries (slot 0 is the header). |
 | **One file** | At most **65,535 bytes** — the size field is 16-bit. |
 | **Capacity** | `$3000` in bank 5 plus `$10000` per bank above it: **15.1 MB** on a 16 MB REU. |
 | **No folders** | Flat, by design. |
-| **No timestamps or permissions** | Name, offset and size is all an entry holds. |
+| **No timestamps** | Name, offset, size and the flags byte is all an entry holds. |
 
 Writes are atomic: the image is changed in memory and written to a sibling
 temporary file that is then renamed over the original, so an interrupted write
@@ -216,6 +219,7 @@ cannot leave a half-written directory.
 |---|---|---|
 | `... is not a GordonOS filesystem (no $A5 signature ...)` | The image was never formatted, or it is not a GordonOS image | `format` on the machine, or seed one with `tools/build-reu.ps1` |
 | `no such file in the image: X` | The name does not match exactly — **including the extension** | `ls` and copy the name from there |
+| `X is read-only ...` | The entry carries the read-only bit the image was built with | `--force` to override it on the host, or `attrib -r X` on the machine |
 | `an empty name cannot be stored` | Nothing to store under | Give it a name |
 | `'___' keeps nothing a C64 keyboard can type` | Every character was dropped | Use a name the C64 keyboard could type |
 | `a zero-length file cannot be stored` | Size 0 is the empty-slot marker | Nothing to copy — skip it |

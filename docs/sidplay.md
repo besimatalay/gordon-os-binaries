@@ -74,8 +74,9 @@ Two ways, chosen by the file's size:
   **three** 256-byte windows, so the RAM cost stops following the tune's length at all. A
   pair is always streamed, and always through six windows, three per channel.
 
-Either way the pool cost is small and fixed: 5 pages of `sidplay`, 17 for `sid.lib` while it
-is loaded, and 3 (or 6) for the windows.
+Either way the pool cost is small: 5 pages of `sidplay`, 17 for `sid.lib` while it
+is loaded, and 3 (or 6) for the windows — plus, in the buffered case, the tune's own
+one to four pages.
 
 ## While it plays
 
@@ -111,7 +112,7 @@ nothing.
 
 ## The tunes that ship
 
-`music/` holds sixteen Sidplayer tunes, all in the filesystem: `axelf`, `jmsbnd` and
+The image holds sixteen Sidplayer tunes, all in the filesystem: `axelf`, `jmsbnd` and
 `fuguegm` are the three that have a `.str` right channel and so play as pairs, and the rest
 are single-chip.
 `run sidplay <name>` needs only the base name — the suffix is added for you. Any tune in the

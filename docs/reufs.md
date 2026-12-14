@@ -21,7 +21,7 @@ On Windows say `python`; on Linux and macOS `python3`.
 
 ![the file manager: the host on the left, the REU filesystem on the right](img/reufs.png)
 
-*As it opens: the image's 145 files on the right, the current folder on the
+*As it opens: the image's 164 files on the right, the current folder on the
 left, and a log across the bottom.*
 
 ## Before you start: close VICE
@@ -101,9 +101,9 @@ python3 reufs.py selftest
 `ls` prints one line per file and a total:
 
 ```
-musedit.tsk       21.0 KB  offset 88282
+musedit.tsk       22.0 KB  offset 96385
 ...
-145 file(s), 3.7 MB used of 15.3 MB, 11.6 MB free
+164 file(s), 3856.0 KB used of 15500.0 KB, 11644.0 KB free
 ```
 
 `put` and `import` **replace silently** — they are for scripts, where a prompt
@@ -202,7 +202,7 @@ the host is one the machine could have written itself.
 | **Tombstones** | Delete sets bit 7 and blanks the name but **keeps the extent**, so the space returns only when `compact` runs on the machine. The host tools never compact. |
 | **Slots** | 511 usable entries (slot 0 is the header). |
 | **One file** | At most **65,535 bytes** — the size field is 16-bit. |
-| **Capacity** | `$3000` in bank 5 plus `$10000` per bank above it: **15.3 MB** on a 16 MB REU. |
+| **Capacity** | `$3000` in bank 5 plus `$10000` per bank above it: **15.1 MB** on a 16 MB REU. |
 | **No folders** | Flat, by design. |
 | **No timestamps or permissions** | Name, offset and size is all an entry holds. |
 

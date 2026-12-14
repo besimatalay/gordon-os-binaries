@@ -199,7 +199,8 @@ accident).
 - **No search, no filename completion, no directory listing** — the name is a filesystem
   name of 1-11 characters, and `dir` at the shell is how you list them.
 - Pinned against eviction, which is what keeps unsaved work safe but also what can make a
-  later load report `? no space in pool`.- **A copy of a full document can be refused.** The clipboard is sized to the selection
+  later load report `? no space in pool`.
+- **A copy of a full document can be refused.** The clipboard is sized to the selection
   (about 32 pages for all 192 lines), and it is a second block on top of the document's own
   32, so `STOP+Y` on everything in the largest document can report `no space` — the copy
   fails, the document is untouched. Boxes smaller than the whole document are never a

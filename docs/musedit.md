@@ -686,9 +686,9 @@ Two things follow from "the half on screen is the tune you edit":
 The right channel is played on the **second SID chip at `$DE00`** — the SID Symphony address
 every GordonOS player uses — so hearing the pair needs a machine with two chips (what VICE is
 given here) and a tune whose `R` half has something in it. The left channel always plays on
-`$D400`. Because a pair plays from windows the editor shares with its own player, the second
-stream refills them after each swap of the two: the music costs three pages of pool, not six,
-which is what makes it affordable while the editor is running.
+`$D400`. Each half plays from **its own three windows**, so a swap between the streams
+costs no page fetch: the music holds six pages of pool beside the editor's three, which
+is what the pool's 115 pages leave room for while the editor is running.
 
 `Q` knows about both halves too: leaving with unsaved changes on the half that is *not* on
 screen warns exactly as it does for the one that is.
@@ -1946,7 +1946,7 @@ Every message the editor can print, and what to do about it:
 | `? already running` | another `musedit` is resident |
 | `? sid.lib in use` | another task has `sid.lib` loaded (a player is running) — printed by the shell before `musedit` starts; stop the player first |
 | `? no space` | the pool cannot hold the tune's new size; nothing was changed |
-| `? no windows` | the pool could not seat the three read windows, and the grid cannot be read without them — nothing was opened |
+| `? no windows` | the pool could not seat the nine read windows, and the grid cannot be read without them — nothing was opened |
 | `? no player` | the SID was taken by another task during playback, or `sid.lib` could not load |
 | `? stop first` | an edit, a save, a jump or a quit was attempted during playback |
 | `? illegal duration` | the current tempo cannot express that note length |

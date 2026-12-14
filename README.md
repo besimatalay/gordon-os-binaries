@@ -1,10 +1,10 @@
 # GordonOS - Binaries
 
-> Preemptive multitasking kernel for the Commodore 64 with REU — **v1.1pr** (preview)
+> Preemptive multitasking kernel for the Commodore 64 with REU — **v1.2pr** (preview)
 
 ![GordonOS booting, banner and shell prompt](docs/img/boot.png)
 
-*A fresh boot: the banner, `gordonOS v1.1pr`, and the shell's first prompt.*
+*A fresh boot: the banner, `gordonOS v1.2pr`, and the shell's first prompt.*
 
 Prebuilt binaries for **GordonOS**, a preemptive multitasking operating
 system kernel for the Commodore 64 with a RAM Expansion Unit (REU). This
@@ -47,7 +47,7 @@ what you get by following the [quick start](quickstart.binaries.md).
 | | |
 |---|---|
 | ![the shell](docs/img/shell-session.png) | ![the task pool](docs/img/pool.png) |
-| `ver`, `me` and `ps` at the shell | `pool`: 113 pool pages, the libraries at the top |
+| `ver`, `me` and `ps` at the shell | `pool`: 115 pool pages, the libraries at the top |
 | ![GordonPaint on a new canvas](docs/img/grpaint-new.png) | ![the editor](docs/img/edit.png) |
 | **GordonPaint**, a new canvas with the band up | the **editor**, status bar and all |
 | ![musedit](docs/img/musedit.png) | ![musedit playing](docs/img/musedit-play.png) |
@@ -144,8 +144,8 @@ ROMs are banked out, giving the kernel full control of all 64KB of RAM.
 
 Everything is bitmap: the VIC-II stays in hires bitmap mode permanently, and
 "text" is an 8x8 glyph layer blitted on top of bitmap surfaces. Every screen
-is a 10 KB REU bitmap slot, and each task can own up to 8 virtual screens with
-their own cursor, colors and charset.
+is a 10 KB REU bitmap slot (28 slots in all) with its own cursor position, and each
+task can own a slot or share another's, with its own border and background colours.
 
 Fully relocatable, reentrant and re-runnable tasks are a major feature: the
 same binary can be loaded into multiple instances at any free address
@@ -201,7 +201,7 @@ Key features:
   seam; the coarse step (shifting the picture one cell) is the only part that waits for the
   beam. `run ticker` scrolls text, `run pan` a 640×400 picture wider than the screen
 - Thread support - tasks can spawn child threads that share the parent's memory
-- REU filesystem - `format`/`save`/`load`/`del`/`rename`/`copy`/`dir`/`type`/`fsinfo`/`compact`/`compact check`,
+- REU filesystem - `format`/`del`/`rename`/`copy`/`dir`/`type`/`fsinfo`/`compact`/`compact check`,
   persists across reboots, and **crosses to the host**: `reufs-gui.py` (a two-pane window) or
   `reufs.py` (a command line) list, copy out and copy in files from Windows, Linux or macOS —
   see *Getting files out of the image* above
@@ -253,7 +253,7 @@ Key features:
   fixed 10,032-byte format. `run grview <name>` is its viewer, and
   `hires.pic`, `mc.pic`, `alf.pic` and `alfgs.pic` ship as samples. It is
   mouse-only and single-instance: its live footprint
-  is 70 of the pool's 113 pages, so a second `run grpaint` gets
+  is 68 of the pool's 115 pages, so a second `run grpaint` gets
   `? already running` rather than evicting the copy being drawn in.
 - **GordonAnim** - `run granim llama` plays a **full-screen animation** out of the
   REU filesystem: 360 multicolour frames at 24 fps (15 seconds), stored as 60
@@ -284,8 +284,8 @@ Key features:
   whose tune plays through before it leaves, the same REU-filesystem hi scores
   and the same keyboard-or-joystick choice, with the paddle's step accelerating from
   1 px to 3 px while a direction is held. Its music is three Compute's Gazette
-  Sid Collection tunes (`katmand`/`immig`/`firstdt`, one per mode) played through
-  `sid.lib` out of one buffer held for the session — see `NOTICE` for the collection credit
+  Sid Collection tunes (`katmand`/`immig`/`firstdt`, one per mode) streamed through
+  `sid.lib` from one three-page window block held for the session — see `NOTICE` for the collection credit
 ## Files
 
 | File            | Size   | Purpose                                     |
@@ -316,13 +316,13 @@ x64sc -autostartprgmode 1 -speed 200 -sidextra 1 -sid2address 0xde00 \
 
 `-sidextra` counts **extra** chips (`1` = two in total) and `$DE00` is the SID Symphony
 address the player writes; in the GUI it is *SID settings* → **Second SID** and its base
-address. Then `run sidplay axelf` and `run sidplay jmsbnd` play the two bundled
+address. Then `run sidplay axelf` and `run sidplay jmsbnd` play the bundled
 six-voice pairs, one channel per chip. A one-chip machine is a supported state too: a
 forced pair reports `? no sid2` and the auto path plays the left channel alone.
 
 > **A black screen, with `AUTOSTART: Entered ROM at $e5d1` in the console, means
 > `-autostartprgmode 1` is missing.** VICE's default autostart loads the PRG through the
-> KERNAL, which cannot place a program that spans `$0801-$FF9E` — writes into the ROM and
+> KERNAL, which cannot place a program that spans `$0801-$FFF9` — writes into the ROM and
 > I/O banks are lost — so the kernel never runs. The flag injects the PRG straight into
 > RAM. (Setting `AutostartPrgMode=1` in VICE's config file does the same.)
 

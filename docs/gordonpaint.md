@@ -12,7 +12,7 @@
 | **Display** | its own **bitmap** surface, the whole screen, with the band over the bottom two cell rows |
 | **Files** | `<name>.pic` (10,032 bytes — `pic-format.md`); the band's own face is `gpui.bin` / `gpuimc.bin` |
 | **Libraries** | `gfx.lib`, `sprite.lib`, `mouse.lib`, `fsread.lib`, `fswrite.lib` |
-| **Footprint** | **70 of the pool's 113 pages** when running (31 code + `gfx.lib` 26 + `sprite.lib` 1 + `mouse.lib` 2 + `fsread.lib` 2 + `fswrite.lib` 8) |
+| **Footprint** | **68 of the pool's 115 pages** when running (31 code + `gfx.lib` 25 + `sprite.lib` 1 + `mouse.lib` 1 + `fsread.lib` 2 + `fswrite.lib` 8) |
 | **Source** | `src/tasks/dynamic/grpaint.inc`, wrapped by `grpaint.asm` |
 
 ![GordonPaint on a new, blank canvas: the palette and tool band along the bottom](img/grpaint-new.png)
@@ -223,7 +223,7 @@ on disk.
 ### Where the state lives
 
 `gpArg` copies the picture's name up to `GP_NAME` *first*, before `gpCols`/`gpCanvas` run.
-That is not tidiness: the loader delivers a task's arguments into the **first 65 bytes of
+That is not tidiness: the loader delivers a task's arguments into the **first `min(64, data_size - 1)` bytes of
 the instance buffer**, and those are exactly the fields the canvas and the init path write
 — so a field the startup path does not explicitly set would be a leftover argument byte
 read back as a colour or a mode.
@@ -234,7 +234,7 @@ read back as a colour or a mode.
 
 - **A 1351 is the only drawing input, by decision** — with no mouse declared the program
   refuses to start rather than offer a joystick or a keyboard cursor.
-- **Single-instance, and 70 of 113 pages while it runs.** A second copy would have to
+- **Single-instance, and 68 of 115 pages while it runs.** A second copy would have to
   evict the one you are drawing in, which is why the binary does not set `KF_RE_RUNNABLE`.
 - **The history needs the REU's top full bank**; without it everything else works and there
   is simply no undo.

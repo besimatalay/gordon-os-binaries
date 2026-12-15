@@ -90,7 +90,7 @@ conversion of *Caminandes 1: "Llama Drama"* — see `NOTICE` for the credit.
 | Command | What it does |
 |---|---|
 | `help` | List commands |
-| `clear` | Clear the shell's screen |
+| `cls` | Clear the shell's screen |
 | `view <id>` | Switch the display to a task's screen |
 | `exit` | Exit the shell |
 | `run <file> [args]` | Load + run a `.tsk` task from the REU FS (foreground) |
@@ -105,7 +105,7 @@ conversion of *Caminandes 1: "Llama Drama"* — see `NOTICE` for the credit.
 ## `.com` command tasks
 
 Each command runs on the shell's shared screen and exits when done.
-All 25 are bundled in the REU image:
+All 26 are bundled in the REU image:
 
 | File | Usage | What it does |
 |---|---|---|
@@ -133,6 +133,7 @@ All 25 are bundled in the REU image:
 | `ipctest.com` | `ipctest` | Kept runtime self-test for `ipc.lib`: two thread producers on two channels, both consumed interleaved, so the backpressure wait and the channel recovery after a sleep are exercised. Expect `ipc PASS` |
 | `mtest.com` | `mtest` | The **1351 mouse readout**: the raw POT byte, the position mod 64, the delta since the last sample, the running total and the six button lines of `$DC00`, refreshed while it runs. `p` switches port, `h` cycles the hold, `l` switches between reading the hardware directly and reading it through `mouse.lib`, and any other key exits. It ignores `mouseKind`, so a machine the OS believes has no mouse can still be diagnosed |
 | `mouse.com` | `mouse [1351\|off]` | Declare the pointer device this machine has — writes the kernel's `mouseKind` byte (`0` = off, `1` = 1351), the machine-wide setting a program reads at start-up. Bare `mouse` prints the current setting; an unrecognised argument prints the accepted words and changes nothing. Silent on success, like `speed`/`blink`. The kernel default is off; the image's `boot.bat` carries `mouse 1351` at boot, exactly as it carries `speed`. Policy only — the device is `mouse.lib` (the `mtest` readout above) |
+| `ovltest.com` | `ovltest` | Kept runtime self-test for `overlay.lib`: three overlays in two overlay files beside it (`ovltest.ovl`, `ovltest.ov1`), each brought into the window and checked, nine lines of `ok` |
 | `ws.com` | `ws` | Kept runtime self-test for the per-task REU workspace: prints `WS SLOT n`, then three verdicts — FRESH (the window reads as zeroes, what spawn clears it to; run it twice, the second must say FRESH again), BACK (a pattern written with `kReuFromC64` and read back with `kReuToC64`) and END (the window's last byte takes a write while its first still holds the BACK pattern, so the slot arithmetic — bank carry included — lands inside the window) |
 
 ![dir /w *.tsk: two columns, with a wildcard](docs/img/dir-w.png)
@@ -187,7 +188,7 @@ Three of the bundled tasks have full guides under `docs/`: [the editor](docs/edi
 
 ## `.lib` shared libraries
 
-These thirteen library files are bundled in the REU image and are loaded
+These fourteen library files are bundled in the REU image and are loaded
 automatically when a task needs them (each task declares its own `libMask` bits
 in its header). The filesystem is **two** libraries so that a task which only reads
 does not hold the write half:
@@ -203,6 +204,7 @@ does not hold the write half:
 | `sid.lib` | `sidplay`, `gortris`, `godzi`, `grknoid`, `hnydemo`, `musedit` | COMPUTE!'s Enhanced Sidplayer: `kSidPlay` (play a `.mus` image — in RAM, or streamed from the REU — blocking) and `kSidHush` (silence, and stop a running player). ⚠️ The **caller** owns the tune buffer (or the three streamed windows) and must declare ZP `$02-$0A`, the player's scratch |
 | `ipc.lib` | `ipctest` | Four lock-free single-producer/single-consumer **byte channels** between tasks, each with a 128-byte ring in the library's own data: `kIpcPost` (blocks by yielding while that ring is full) and `kIpcPick` (never blocks; `C=1` when the channel is empty). No kernel buffer, no syscall, no caller ZP |
 | `sprite.lib` | `godzi`, `grknoid`, `grpaint`, `musedit`, `sprdemo`, `sprmult` | All eight VIC sprites: `kSpriteSheet`/`kSpriteFrame`/`kSpritePos`/`kSpriteReg` (plus the resident `kSpriteCollide`). The shadow lives in the kernel and belongs to whichever task owns the display; each task's shadow, sheet records and frame indices are saved per slot in the REU and handed over with the display, so two sprite tasks coexist |
+| `overlay.lib` | `ovltest`, and any task with overlays | **Task overlays**: code a task keeps in up to ten 64 KB overlay files beside its own file, brought one overlay at a time into a window in its image and relocated for the task's page delta (lib id 13, lazy) |
 | `sprmult.lib` | `sprmult` | **Hardware sprite multiplexing**: sixteen virtual sprites on the VIC's eight slots — the sort, the split of overlapping sprites into parts, the per-frame schedule and the frame hook that re-parks the slots at each split. The art still comes from `sprite.lib` (a library may not call a library, so the task loads it) |
 | `mouse.lib` | `grpaint`, `mtest`, `musedit` | The Commodore **1351** on control port 2: `MOUSE_READ` (raw x/y, signed deltas, the button lines), `MOUSE_ENABLE`, `MOUSE_DISABLE`, behind one dispatching call entry. Which pointer this machine has is the kernel's `mouseKind` byte, set by `mouse 1351` — the library reads the hardware and never consults it |
 | `screen.lib` | all commands except `sidrst`, `blink`, `keyrpt`, plus `clock`, `edit` | `kShareScreen` -- how a command attaches to the shell's screen -- plus `kTakeScreenOwnership`, `kViewScreen`, `kGetScrollRegion`, `kSetCursorColor`. Loaded for as long as a command runs |

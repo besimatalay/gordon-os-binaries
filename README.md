@@ -151,9 +151,9 @@ Fully relocatable, reentrant and re-runnable tasks are a major feature: the
 same binary can be loaded into multiple instances at any free address
 (reentrant shares one code copy; re-runnable loads a fresh copy per `run`).
 The system supports up to 20 concurrent tasks, each with its own full 256-byte
-stack and a preserved zero-page region. Cold kernel code ships as thirteen shared `.lib`
+stack and a preserved zero-page region. Cold kernel code ships as fourteen shared `.lib`
 binaries loaded on demand (time, fsread, fswrite, gfx, fp, string, sid, ipc, sprite, mouse,
-joy, screen and the sprite multiplexer).
+joy, screen, the sprite multiplexer and task overlays).
 
 Key features:
 

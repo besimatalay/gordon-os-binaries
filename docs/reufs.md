@@ -21,7 +21,7 @@ On Windows say `python`; on Linux and macOS `python3`.
 
 ![the file manager: the host on the left, the REU filesystem on the right](img/reufs.png)
 
-*As it opens: the image's 164 files on the right, the current folder on the
+*As it opens: the image's files on the right, the current folder on the
 left, and a log across the bottom.*
 
 ## Before you start: close VICE
@@ -102,10 +102,10 @@ python3 reufs.py selftest
 `ls` prints one line per file and a total; a read-only entry says so:
 
 ```
-musedit.tsk       22.0 KB  offset 96385  read-only
-commodo.mus        1.7 KB  offset 236973
+musedit.tsk       22.0 KB  offset 97112  read-only
+commodo.mus        1.7 KB  offset 245172
 ...
-165 file(s), 3856.0 KB used of 15500.0 KB, 11644.0 KB free
+169 file(s), 3856.0 KB used of 15500.0 KB, 11644.0 KB free
 ```
 
 `put` and `import` **replace silently** — they are for scripts, where a prompt

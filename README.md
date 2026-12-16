@@ -39,6 +39,15 @@ channel per chip, swapped between jiffies through the REU, with the second chip'
 published so the OS can silence a chip whose player is gone — and it can also mirror one
 tune onto both chips from a single stream.
 
+Its crowning achievement is **[GordonProlog](docs/prolog.md)**: a real Edinburgh Prolog,
+with unification, backtracking and cut, a garbage collector, grammar rules,
+`findall`/`bagof`/`setof`, 32-bit arithmetic, keyboard input and programs saved as text —
+a serious programming language the OS now offers, on a 1 MHz machine with 64 KB. It is
+only possible because of what the OS is: 15 KB of the interpreter is ten overlay pieces
+taking turns in one 2 KB window, and its clause database is a 64 KB file in the REU that
+holds thousands of clauses. `run prolog`, or `run prolog family` to start with a sample
+program loaded.
+
 ## Screenshots
 
 Captured from a real VICE run of the binaries in this repository - what you see below is
@@ -64,8 +73,8 @@ what you get by following the [quick start](quickstart.binaries.md).
 | **pan**: a 640×400 picture as a window on the screen | **bars**: 17 colour bands a frame from raster splits |
 | ![Gordon Basic](docs/img/basic.png) | ![granim](docs/img/granim.gif) |
 | **Gordon Basic** ([language reference](docs/gordonbasic.md)) | **granim**: 360 frames at 24 fps out of the REU |
-| ![hnydemo](docs/img/hnydemo.png) | |
-| **hnydemo**: the holiday tree, asterisk snowfall and greeting, playing a two-chip fugue | |
+| ![GordonProlog](docs/img/prolog.png) | ![hnydemo](docs/img/hnydemo.png) |
+| **GordonProlog** sorting lists: quicksort, merge sort and more from the `lists` sample | **hnydemo**: the holiday tree, asterisk snowfall and greeting, playing a two-chip fugue |
 
 ## Guides
 
@@ -82,6 +91,7 @@ the image:
 | [docs/grknoid.md](docs/grknoid.md) | Gorkanoid: the wall, the paddle, the bounce rule, lives and levels |
 | [docs/musedit.md](docs/musedit.md) | The tune editor: every key, every command the format has, playing and saving tunes |
 | [docs/gordonbasic.md](docs/gordonbasic.md) | Gordon Basic: the language, the filesystem and the graphics commands |
+| [docs/prolog.md](docs/prolog.md) | GordonProlog: the language, every built-in, grammar rules, the keyboard and font, the memory limits, and how standard it is |
 | [docs/reufs.md](docs/reufs.md) | Moving files between your computer and the image: the window, the command line, and every rule the filesystem imposes |
 
 ## The files
@@ -173,6 +183,14 @@ Key features:
   `basicwrk` opened with `run basic` (reused if present, created if absent,
   deleted on `exit`), with `save`/`load`
   to `.bas` files — see the [Gordon Basic language reference](docs/gordonbasic.md)
+- GordonProlog - a full Edinburgh Prolog: unification, backtracking, cut,
+  if-then-else and negation, a garbage collector, grammar rules with
+  `phrase/2,3`, `findall`/`bagof`/`setof`, sorting and the standard order,
+  32-bit arithmetic, `read/1` and `get_char/1`, and `consult`/`save`/`listing`
+  of `.pl` files. Its 15 KB of cold code is ten overlay pieces sharing one 2 KB
+  window, and its clauses live in a 64 KB REU database file. Its own font and
+  shifted keys supply `_`, `\`, `{`, `}` and `@`; five sample programs ship in
+  the image (`run prolog family`) — see the [GordonProlog guide](docs/prolog.md)
 - Shared floating-point library - `fp.lib` (the EhBASIC FP core) consumed
   by BASIC and the `fpdemo` task, which draws a sine + cosine wave pixel by
   pixel across the full bitmap

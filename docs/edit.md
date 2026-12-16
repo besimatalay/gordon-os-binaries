@@ -91,6 +91,12 @@ The STOP commands:
 | **STOP+K** | cut the selection |
 | **STOP+P** | paste the clipboard at the cursor (insert semantics) |
 
+**Prolog programs.** The shifted keys Prolog uses for `_`, `\`, `|`, `{`, `}` and `@`
+(SHIFT + `-`, `=`, `+`, `*`, up-arrow and `@`) are printable keys here too: the editor
+stores their codes as typed, and Prolog reads a saved `.pl` file with them. Run
+`setfont prolog` before `run edit` so they show as those characters (and `setfont
+gordon` afterwards); the table is in [prolog.md](prolog.md#the-keyboard-and-the-font).
+
 **F1/F3/F5/F7** switch the display back to the shell while the editor keeps running —
 that is what its display-ownership test is for (below). `kill <id>` is the way to get rid
 of it for good; take the id from `ps`.
@@ -214,3 +220,4 @@ accident).
 - `dynamic-libraries.md` — eviction, `libMask` and what `KF_NOT_EVICTABLE` costs
 - `lib-filesys.md` — the calls a load and a save are built on
 - [gordonbasic.md](gordonbasic.md) — the other full-screen application in the image
+- [prolog.md](prolog.md) — the keys and the font for editing Prolog programs

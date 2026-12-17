@@ -73,8 +73,8 @@ what you get by following the [quick start](quickstart.binaries.md).
 | **pan**: a 640×400 picture as a window on the screen | **bars**: 17 colour bands a frame from raster splits |
 | ![Gordon Basic](docs/img/basic.png) | ![granim](docs/img/granim.gif) |
 | **Gordon Basic** ([language reference](docs/gordonbasic.md)) | **granim**: 360 frames at 24 fps out of the REU |
-| ![GordonProlog](docs/img/prolog.png) | ![hnydemo](docs/img/hnydemo.png) |
-| **GordonProlog** sorting lists: quicksort, merge sort and more from the `lists` sample | **hnydemo**: the holiday tree, asterisk snowfall and greeting, playing a two-chip fugue |
+| ![GordonProlog](docs/img/prolog.png) | ![dungeon.pl](docs/img/prolog-dungeon.png) |
+| **GordonProlog** sorting lists: quicksort, merge sort and more from the `lists` sample | **dungeon**, the text adventure in Prolog ([its guide](docs/dungeon.md)): into the village, into the house, the sword picked up |
 
 ## Guides
 
@@ -92,6 +92,8 @@ the image:
 | [docs/musedit.md](docs/musedit.md) | The tune editor: every key, every command the format has, playing and saving tunes |
 | [docs/gordonbasic.md](docs/gordonbasic.md) | Gordon Basic: the language, the filesystem and the graphics commands |
 | [docs/prolog.md](docs/prolog.md) | GordonProlog: the language, every built-in, grammar rules, the keyboard and font, the memory limits, and how standard it is |
+| [docs/dungeon.md](docs/dungeon.md) | `dungeon`, the Prolog text adventure: the commands, the world and its map, a walkthrough, and the port's provenance |
+| [docs/sidplay.md](docs/sidplay.md) | The music player: `run sidplay <name>`, the modes, the two-chip pairs and the bundled tunes |
 | [docs/reufs.md](docs/reufs.md) | Moving files between your computer and the image: the window, the command line, and every rule the filesystem imposes |
 
 ## The files
@@ -194,7 +196,7 @@ Key features:
   shifted keys supply `_`, `\`, `{`, `}` and `@`; six sample programs ship in
   the image (`run prolog family`), among them `dungeon`, a text adventure ported
   from BENNAYM's `adventure-game-prolog` (MIT — see `NOTICE`): `run prolog
-  dungeon`, then `start.` — see the [GordonProlog guide](docs/prolog.md)
+  dungeon`, then `start.` — see the [text adventure's guide](docs/dungeon.md)
 - Shared floating-point library - `fp.lib` (the EhBASIC FP core) consumed
   by BASIC and the `fpdemo` task, which draws a sine + cosine wave pixel by
   pixel across the full bitmap
@@ -223,8 +225,10 @@ Key features:
   seam; the coarse step (shifting the picture one cell) is the only part that waits for the
   beam. `run ticker` scrolls text, `run pan` a 640×400 picture wider than the screen
 - Thread support - tasks can spawn child threads that share the parent's memory
-- REU filesystem - `format`/`del`/`rename`/`copy`/`dir`/`type`/`fsinfo`/`compact`/`compact check`,
-  persists across reboots, and **crosses to the host**: `reufs-gui.py` (a two-pane window) or
+- REU filesystem - `format`/`del`/`rename`/`copy`/`dir`/`type`/`fsinfo`/`compact`/`compact check`/`attrib`,
+  an entry can be read-only (`dir` prints `r`, `del` and `rename` refuse it) and hidden
+  (`attrib +h`; `dir` leaves it out, `dir /h` lists it — the programs' work files are
+  hidden), persists across reboots, and **crosses to the host**: `reufs-gui.py` (a two-pane window) or
   `reufs.py` (a command line) list, copy out and copy in files from Windows, Linux or macOS —
   see *Getting files out of the image* above
 - IRQ-driven keyboard - 16-byte ring buffer, key repeat, F-key screen switching

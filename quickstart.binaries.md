@@ -32,7 +32,7 @@ lists them.
 GordonProlog is `run prolog`: type `assert(likes(mary, wine)).`, then
 `likes(mary, X).`, or start with a sample program, `run prolog family`, and ask
 `grandparent(tom, X).` For a game, `run prolog dungeon` and then `start.` play a text
-adventure. Its clause database is a 64 KB REU file, `prolog.db`,
+adventure — see the [text adventure guide](docs/dungeon.md). Its clause database is a 64 KB REU file, `prolog.db`,
 made on the first run; `save(name).` keeps a program as `name.pl`.
 
 Everything in the image — a saved BASIC program, a tune, a picture — can be

@@ -558,40 +558,18 @@ stored in screen codes, each line ended by CR and NUL, as `edit` writes them.
 | `lists.pl` | list predicates written out, quicksort, merge sort, flatten | `qsort([3,1,2], S).` `merge_sort([5,3,8,1,9,2], S).` `flat([a,[b,[c]]], F).` |
 | `maths.pl` | factorial, Fibonacci, greatest common divisor, primes | `fact(12, F).` `fib(20, F).` `gcd(1071, 462, G).` `primes(30, P).` |
 | `queens.pl` | N queens on an N x N board | `queens(4, Qs).` |
-| `dungeon.pl` | a text adventure played in words: strings, the database as the game's state, and a parser and a line reader written as grammar rules | `start.` |
+| `dungeon.pl` | a text adventure played in words: strings, the database as the game's state, and a parser and a line reader written as grammar rules — [its guide](dungeon.md) | `start.` |
 
 The samples are read-only: `save` a changed copy under another name.
 
 ### The text adventure
 
-`dungeon.pl` is a port of BENNAYM's
-[adventure-game-prolog](https://github.com/bennaaym/adventure-game-prolog), a game
-written for SWI-Prolog and published under the MIT licence (credited in
-[NOTICE](../NOTICE)). Find the four keys, the armour and the sword of ice and fire, and
-beat the final boss:
-
-```
-?- load(dungeon).
-true.
-?- start.
-```
-
-The guardian asks a question first. After that, type commands as words and RETURN:
-`go north` (or `south`, `east`, `west`), `look`, `enter house`, `exit`,
-`pick key of earth`, `pick all`, `drop armor`, `talk to wise man`,
-`give wise man egyptian treasure`, `inventory` and `quit`. Keys are not echoed by
-`get_char/1`, so the game prints each one itself, and DEL rubs out the last one
-(`get_char/1` gives `del`, and `put_char(del)` takes it off the screen).
-
-![dungeon.pl being played: into the village, into the house, the sword picked up](img/prolog-dungeon.png)
-
-![The map of dungeon.pl](img/dungeon-map.svg)
-
-The places, people, objects and texts are the original's, but for the lines that say
-what a pick or a drop did (`you picked up :egyptian sword`), which the port adds; the
-original picks and drops without a word. The port splits its long texts and clauses to fit GordonProlog's limits, defines the list predicates and
-`repeat/0` that SWI-Prolog has built in, and reads a typed line with `get_char/1` and
-grammar rules in place of SWI-Prolog's `readln/1`.
+`dungeon.pl` is a game played in words: a port of BENNAYM's
+[adventure-game-prolog](https://github.com/bennaaym/adventure-game-prolog) (MIT licence,
+credited in [NOTICE](../NOTICE)) whose world is the clause database and whose parser and
+line reader are grammar rules. Load it with `load(dungeon).` and play with `start.` — the
+guardian asks a question first. Its own guide, with the commands, the map and a walkthrough,
+is **[dungeon.md](dungeon.md)**.
 
 ## Files of data
 

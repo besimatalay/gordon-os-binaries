@@ -41,9 +41,9 @@ tune onto both chips from a single stream.
 
 Its crowning achievement is **[GordonProlog](docs/prolog.md)**: a real Edinburgh Prolog,
 with unification, backtracking and cut, a garbage collector, grammar rules,
-`findall`/`bagof`/`setof`, 32-bit arithmetic, keyboard input and programs saved as text —
+`findall`/`bagof`/`setof`, 32-bit arithmetic, keyboard input, files of data and programs saved as text —
 a serious programming language the OS now offers, on a 1 MHz machine with 64 KB. It is
-only possible because of what the OS is: 15 KB of the interpreter is ten overlay pieces
+only possible because of what the OS is: 17 KB of the interpreter is ten overlay pieces
 taking turns in one 2 KB window, and its clause database is a 64 KB file in the REU that
 holds thousands of clauses. `run prolog`, or `run prolog family` to start with a sample
 program loaded.
@@ -186,11 +186,15 @@ Key features:
 - GordonProlog - a full Edinburgh Prolog: unification, backtracking, cut,
   if-then-else and negation, a garbage collector, grammar rules with
   `phrase/2,3`, `findall`/`bagof`/`setof`, sorting and the standard order,
-  32-bit arithmetic, `read/1` and `get_char/1`, and `consult`/`save`/`listing`
-  of `.pl` files. Its 15 KB of cold code is ten overlay pieces sharing one 2 KB
+  32-bit arithmetic, double-quoted strings, `read/1` and `get_char/1`, the Edinburgh file streams
+  (`see`/`tell`/`append`/`told` ...) for files of data, and
+  `consult`/`save`/`listing` of `.pl` files. Its 17 KB of cold code is ten
+  overlay pieces sharing one 2 KB
   window, and its clauses live in a 64 KB REU database file. Its own font and
-  shifted keys supply `_`, `\`, `{`, `}` and `@`; five sample programs ship in
-  the image (`run prolog family`) — see the [GordonProlog guide](docs/prolog.md)
+  shifted keys supply `_`, `\`, `{`, `}` and `@`; six sample programs ship in
+  the image (`run prolog family`), among them `dungeon`, a text adventure ported
+  from BENNAYM's `adventure-game-prolog` (MIT — see `NOTICE`): `run prolog
+  dungeon`, then `start.` — see the [GordonProlog guide](docs/prolog.md)
 - Shared floating-point library - `fp.lib` (the EhBASIC FP core) consumed
   by BASIC and the `fpdemo` task, which draws a sine + cosine wave pixel by
   pixel across the full bitmap

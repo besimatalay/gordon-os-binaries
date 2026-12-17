@@ -67,7 +67,8 @@ run musedit commodo
 That opens `commodo.mus` from the REU filesystem. **The name is a base name of at most 7
 characters, with no `.`**: the editor appends `.mus`, and the working files it builds beside it
 are `<base>.wrk` and `<base>.tmp` — plus `<base>.wrs`, the second half's working copy, when the
-tune is a pair (see [A tune in two halves](#a-tune-in-two-halves)). A name that does not exist
+tune is a pair (see [A tune in two halves](#a-tune-in-two-halves)). The working copies are hidden
+files: `dir` leaves them out, and `dir /h` lists them. A name that does not exist
 starts a **new tune** — three voices holding nothing but their `HLT`, an empty description and the
 usual load address — so `run musedit mysong` is how you begin from scratch.
 
@@ -1923,9 +1924,9 @@ quit with unsaved changes: the status line warns with `? unsaved - q again`, and
 
 While you edit, the tune you are working on lives in a scratch copy called `<name>.wrk` (and
 `<name>.wrs` for a pair's second half); the `<name>.mus` and `<name>.str` themselves are only
-touched by a save. The scratches are removed when you quit, so they do not
-clutter `dir` — and because a deletion only tombstones a file's space, the REU filesystem gives that
-space back when you run `compact`.
+touched by a save. The scratches are hidden files, so `dir` does not list them while you edit
+(`dir /h` does), and they are removed when you quit — and because a deletion only tombstones a
+file's space, the REU filesystem gives that space back when you run `compact`.
 
 **To take a tune off the machine**, it has to come out of the REU image, because that is where the
 filesystem lives. Two host-side programs ship with the image for that: `reufs.py get <name>.mus

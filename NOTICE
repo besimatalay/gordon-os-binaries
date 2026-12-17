@@ -284,6 +284,48 @@ MIT licence:
    OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
    WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+adventure-game-prolog (src/prolog/dungeon.pl)
+---------------------------------------------
+The sample program `src/prolog/dungeon.pl`, the text adventure, is a port to
+GordonProlog of BENNAYM's "adventure-game-prolog", a game written for
+SWI-Prolog.
+
+Original by BENNAYM (C) 2021.
+Website: https://github.com/bennaaym/adventure-game-prolog
+
+The places, characters, objects, texts, commands and grammar are the
+original's, but for the lines that say what a pick or a drop did, which the
+port adds. The port splits the long texts and clauses to fit GordonProlog's
+limits, numbers the text lines, defines the list predicates and repeat/0
+that SWI-Prolog has built in, and reads a typed line with get_char/1 and
+grammar rules in place of SWI-Prolog's readln/1. The file carries the
+copyright and permission notice below in its header. The map in
+`docs/img/dungeon-map.svg` is drawn for this repository from the game's own
+data; none of the original's artwork is used.
+
+MIT licence:
+
+   Copyright (c) 2021 BENNAYM
+
+   Permission is hereby granted, free of charge, to any person obtaining
+   a copy of this software and associated documentation files (the
+   "Software"), to deal in the Software without restriction, including
+   without limitation the rights to use, copy, modify, merge, publish,
+   distribute, sublicense, and/or sell copies of the Software, and to
+   permit persons to whom the Software is furnished to do so, subject to
+   the following conditions:
+
+   The above copyright notice and this permission notice shall be
+   included in all copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+   EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+   NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+   LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+   OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+   WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 Caminandes 1: "Llama Drama" -- the bundled animation
 ----------------------------------------------------
 `assets/anim/llama/` is the animation `granim` plays (`run granim llama`).

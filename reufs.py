@@ -119,7 +119,8 @@ E_SIZE = 20
 H_OFFSET = 17
 H_CAPACITY = 20
 F_DELETED = 0x80                 # flags bit 7: tombstone
-F_READONLY = 0x40                # flags bit 6: the image was built with it; no delete/rename
+F_READONLY = 0x40                # flags bit 6: no delete/rename (the build's files; attrib +r)
+F_HIDDEN = 0x20                  # flags bit 5: dir and BASIC's DIR leave it out (attrib +h)
 
 MAX_FILE = 0xFFFF
 
@@ -289,21 +290,23 @@ def default_image():
 
 # --- the image --------------------------------------------------------------
 class Entry:
-    __slots__ = ("slot", "name", "offset", "size", "deleted", "readonly")
+    __slots__ = ("slot", "name", "offset", "size", "deleted", "readonly", "hidden")
 
-    def __init__(self, slot, name, offset, size, deleted, readonly=False):
+    def __init__(self, slot, name, offset, size, deleted, readonly=False, hidden=False):
         self.slot = slot
         self.name = name
         self.offset = offset
         self.size = size
         self.deleted = deleted
         self.readonly = readonly
+        self.hidden = hidden
 
     def __repr__(self):
-        return "Entry(%d, %r, %d, %d%s%s)" % (
+        return "Entry(%d, %r, %d, %d%s%s%s)" % (
             self.slot, self.name, self.offset, self.size,
             ", deleted" if self.deleted else "",
-            ", read-only" if self.readonly else "")
+            ", read-only" if self.readonly else "",
+            ", hidden" if self.hidden else "")
 
 
 class ReuImage:
@@ -370,7 +373,7 @@ class ReuImage:
         deleted = bool(flags & F_DELETED) or not any(b not in (0, 0x20) for b in raw)
         return Entry(slot, decode_name(raw), self._read24(base + E_OFFSET),
                      self.data[base + E_SIZE] | (self.data[base + E_SIZE + 1] << 8),
-                     deleted, bool(flags & F_READONLY))
+                     deleted, bool(flags & F_READONLY), bool(flags & F_HIDDEN))
 
     def entries(self, include_deleted=False):
         """Every entry, in slot order. A slot is dead when bit 7 is set or the
@@ -862,9 +865,10 @@ def main(argv=None):
         if args.cmd == "ls":
             entries = fs.entries()
             for e in sorted(entries, key=lambda x: x.name.lower()):
-                print("%-14s %8s  offset %d%s"
+                print("%-14s %8s  offset %d%s%s"
                       % (e.name, _fmt(e.size), e.offset,
-                         "  read-only" if e.readonly else ""))
+                         "  read-only" if e.readonly else "",
+                         "  hidden" if e.hidden else ""))
             print("%d file(s), %s used of %s, %s free"
                   % (len(entries), _fmt(fs.next_free), _fmt(fs.capacity),
                      _fmt(fs.free)))

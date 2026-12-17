@@ -10,7 +10,8 @@ from the REU filesystem with `run basic` and runs on its own
 screen with case-preserving input, RUN/STOP-to-break, and C64
 screen-editor-style line editing. Programs live in a persistent REU-backed
 working file (`basicwrk`) — reused if present, created if absent, and
-deleted when BASIC exits normally.
+deleted when BASIC exits normally. It is a hidden file: `dir` and `DIR` leave it
+out, and `dir /h` lists it.
 
 ## Provenance
 
@@ -50,9 +51,10 @@ with the following changes:
 
 **Added** (GordonOS integration):
 
-- `dir` — list the REU filesystem: name padded to 11 columns, then the decimal size
-  right-aligned in five columns, then `*` on an entry that is read-only (the flag
-  `attrib +r` sets; `del` and `rename` refuse such a file).
+- `dir` — list the REU filesystem: name padded to 11 columns, then `r` for a
+  read-only entry (the flag `attrib +r` sets; `del` and `rename` refuse such a file)
+  or `w` for a writable one, then the decimal size right-aligned in five columns. A
+  hidden file (`attrib +h`) is left out.
 - `exit` — leave BASIC and return to the shell.
 - A full **bitmap graphics** command set: `mode`, `pen0`–`pen3`, `cls`,
   `plot`, `line`, `box`, `fillbox`, `circle`, `ellipse`, `flood`,
@@ -578,7 +580,8 @@ run basic          ← launch BASIC using the REU working file basicwrk
   gap in that working file.
 - `run basic` reuses `basicwrk` when it exists, otherwise creates it; the
   file is deleted when BASIC exits, so a crashed session's program survives
-  into the next run.
+  into the next run. BASIC marks it hidden each time it opens it, so `dir`
+  does not list it (`dir /h` does).
 - BASIC is single-instance (`run basic` twice → `? already running`).
 - **`pool`** (shell command) lists pool allocations and their owners.
 

@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1410" height="1300" viewBox="0 0 1410 1300" font-family="Verdana, DejaVu Sans, sans-serif">
+<rect width="100%" height="100%" fill="#f7f4ec"/>
+<text x="40" y="48" font-size="26" font-weight="bold" fill="#2b2b2b">dungeon.pl -- the map</text>
+<text x="40" y="72" font-size="13" fill="#555">Lines are the paths (go north/south/east/west). Dashed boxes are places inside a location (enter, exit). Red: what you need to get in.</text>
+<line x1="180" y1="195" x2="880" y2="195" stroke="#8a7f6a" stroke-width="4"/>
+<line x1="180" y1="195" x2="180" y2="465" stroke="#8a7f6a" stroke-width="4"/>
+<line x1="180" y1="465" x2="180" y2="735" stroke="#8a7f6a" stroke-width="4"/>
+<line x1="180" y1="465" x2="530" y2="465" stroke="#8a7f6a" stroke-width="4"/>
+<line x1="530" y1="465" x2="530" y2="735" stroke="#8a7f6a" stroke-width="4"/>
+<line x1="530" y1="465" x2="880" y2="465" stroke="#8a7f6a" stroke-width="4"/>
+<line x1="880" y1="195" x2="880" y2="465" stroke="#8a7f6a" stroke-width="4"/>
+<line x1="880" y1="195" x2="1230" y2="195" stroke="#8a7f6a" stroke-width="4"/>
+<line x1="880" y1="465" x2="1230" y2="465" stroke="#8a7f6a" stroke-width="4"/>
+<line x1="880" y1="465" x2="880" y2="735" stroke="#8a7f6a" stroke-width="4"/>
+<line x1="880" y1="735" x2="1230" y2="735" stroke="#8a7f6a" stroke-width="4"/>
+<line x1="880" y1="735" x2="880" y2="1005" stroke="#8a7f6a" stroke-width="4"/>
+<rect x="40" y="90" width="280" height="210" rx="10" fill="#fffdf7" stroke="#5b5141" stroke-width="3"/>
+<text x="52" y="116" font-size="17" font-weight="bold" fill="#2b2b2b">forest of giants</text>
+<text x="52" y="134" font-size="12" font-weight="bold" fill="#5b5141">boss: a giant</text>
+<text x="52" y="158" font-size="12" fill="#b03a2e">needs: warriors</text>
+<text x="52" y="174" font-size="12" fill="#3d3d3d">objects: phoenix egg, key of earth</text>
+<rect x="740" y="90" width="280" height="210" rx="10" fill="#fffdf7" stroke="#5b5141" stroke-width="3"/>
+<text x="752" y="116" font-size="17" font-weight="bold" fill="#2b2b2b">maze</text>
+<text x="752" y="140" font-size="12" fill="#b03a2e">needs: lantern of truth</text>
+<text x="752" y="156" font-size="12" fill="#3d3d3d">objects: flower of life</text>
+<rect x="1090" y="90" width="280" height="210" rx="10" fill="#fffdf7" stroke="#5b5141" stroke-width="3"/>
+<text x="1102" y="116" font-size="17" font-weight="bold" fill="#2b2b2b">lake</text>
+<text x="1102" y="134" font-size="12" font-weight="bold" fill="#5b5141">boss: a water dragon</text>
+<text x="1102" y="158" font-size="12" fill="#b03a2e">needs: sun symbol, moon symbol,</text>
+<text x="1102" y="174" font-size="12" fill="#b03a2e">magic stick, flames of regret</text>
+<rect x="1102" y="222" width="256" height="66" rx="6" fill="#f3efe3" stroke="#8a7f6a" stroke-dasharray="6 4" stroke-width="2"/>
+<text x="1110" y="240" font-size="13" font-weight="bold" fill="#2b2b2b">water hole</text>
+<text x="1110" y="255" font-size="11" fill="#3d3d3d">key of water, sword of ice and fire</text>
+<rect x="40" y="360" width="280" height="210" rx="10" fill="#fffdf7" stroke="#2f6f3e" stroke-width="3"/>
+<text x="52" y="386" font-size="17" font-weight="bold" fill="#2b2b2b">dungeon</text>
+<text x="52" y="404" font-size="12" font-weight="bold" fill="#2f6f3e">START</text>
+<rect x="390" y="360" width="280" height="210" rx="10" fill="#fffdf7" stroke="#5b5141" stroke-width="3"/>
+<text x="402" y="386" font-size="17" font-weight="bold" fill="#2b2b2b">forest</text>
+<text x="402" y="410" font-size="12" fill="#24508a">you meet: wise man</text>
+<rect x="740" y="360" width="280" height="210" rx="10" fill="#fffdf7" stroke="#5b5141" stroke-width="3"/>
+<text x="752" y="386" font-size="17" font-weight="bold" fill="#2b2b2b">village</text>
+<rect x="752" y="492" width="124" height="66" rx="6" fill="#f3efe3" stroke="#8a7f6a" stroke-dasharray="6 4" stroke-width="2"/>
+<text x="760" y="510" font-size="13" font-weight="bold" fill="#2b2b2b">house</text>
+<text x="760" y="525" font-size="11" fill="#3d3d3d">egyptian sword</text>
+<rect x="884" y="492" width="124" height="66" rx="6" fill="#f3efe3" stroke="#8a7f6a" stroke-dasharray="6 4" stroke-width="2"/>
+<text x="892" y="510" font-size="13" font-weight="bold" fill="#2b2b2b">guild</text>
+<text x="892" y="525" font-size="11" fill="#3d3d3d">warriors</text>
+<rect x="1090" y="360" width="280" height="210" rx="10" fill="#fffdf7" stroke="#5b5141" stroke-width="3"/>
+<text x="1102" y="386" font-size="17" font-weight="bold" fill="#2b2b2b">mountain of despair</text>
+<rect x="1102" y="492" width="256" height="66" rx="6" fill="#f3efe3" stroke="#8a7f6a" stroke-dasharray="6 4" stroke-width="2"/>
+<text x="1110" y="510" font-size="13" font-weight="bold" fill="#2b2b2b">hut</text>
+<text x="1110" y="525" font-size="11" fill="#3d3d3d">sword of souls, sun symbol</text>
+<rect x="40" y="630" width="280" height="210" rx="10" fill="#fffdf7" stroke="#9c2a2a" stroke-width="3"/>
+<text x="52" y="656" font-size="17" font-weight="bold" fill="#2b2b2b">final boss room</text>
+<text x="52" y="674" font-size="12" font-weight="bold" fill="#9c2a2a">GOAL: the final boss</text>
+<text x="52" y="698" font-size="12" fill="#b03a2e">needs: key of fire, key of water,</text>
+<text x="52" y="714" font-size="12" fill="#b03a2e">key of earth, key of wind, armor,</text>
+<text x="52" y="730" font-size="12" fill="#b03a2e">sword of ice and fire</text>
+<rect x="390" y="630" width="280" height="210" rx="10" fill="#fffdf7" stroke="#5b5141" stroke-width="3"/>
+<text x="402" y="656" font-size="17" font-weight="bold" fill="#2b2b2b">temple</text>
+<text x="402" y="674" font-size="12" font-weight="bold" fill="#5b5141">boss: an Egyptian creature</text>
+<text x="402" y="698" font-size="12" fill="#b03a2e">needs: egyptian sword</text>
+<rect x="402" y="762" width="256" height="66" rx="6" fill="#f3efe3" stroke="#8a7f6a" stroke-dasharray="6 4" stroke-width="2"/>
+<text x="410" y="780" font-size="13" font-weight="bold" fill="#2b2b2b">treasure room</text>
+<text x="410" y="795" font-size="11" fill="#3d3d3d">egyptian treasure</text>
+<rect x="740" y="630" width="280" height="210" rx="10" fill="#fffdf7" stroke="#5b5141" stroke-width="3"/>
+<text x="752" y="656" font-size="17" font-weight="bold" fill="#2b2b2b">mage place</text>
+<text x="752" y="680" font-size="12" fill="#24508a">you meet: mage</text>
+<rect x="1090" y="630" width="280" height="210" rx="10" fill="#fffdf7" stroke="#5b5141" stroke-width="3"/>
+<text x="1102" y="656" font-size="17" font-weight="bold" fill="#2b2b2b">castle of drangleic</text>
+<text x="1102" y="680" font-size="12" fill="#b03a2e">needs: mage permission</text>
+<text x="1102" y="696" font-size="12" fill="#3d3d3d">objects: armor, moon symbol</text>
+<rect x="1102" y="762" width="256" height="66" rx="6" fill="#f3efe3" stroke="#8a7f6a" stroke-dasharray="6 4" stroke-width="2"/>
+<text x="1110" y="780" font-size="13" font-weight="bold" fill="#2b2b2b">cave</text>
+<text x="1110" y="795" font-size="11" fill="#3d3d3d">key of wind</text>
+<rect x="740" y="900" width="280" height="210" rx="10" fill="#fffdf7" stroke="#5b5141" stroke-width="3"/>
+<text x="752" y="926" font-size="17" font-weight="bold" fill="#2b2b2b">underworld</text>
+<text x="752" y="944" font-size="12" font-weight="bold" fill="#5b5141">boss: Cerberus</text>
+<text x="752" y="968" font-size="12" fill="#b03a2e">needs: mage permission, sword of</text>
+<text x="752" y="984" font-size="12" fill="#b03a2e">souls</text>
+<text x="752" y="1000" font-size="12" fill="#3d3d3d">objects: key of fire</text>
+<rect x="752" y="1032" width="256" height="66" rx="6" fill="#f3efe3" stroke="#8a7f6a" stroke-dasharray="6 4" stroke-width="2"/>
+<text x="760" y="1050" font-size="13" font-weight="bold" fill="#2b2b2b">reaper room</text>
+<text x="760" y="1065" font-size="11" fill="#3d3d3d">flames of regret</text>
+<text x="40" y="1150" font-size="15" font-weight="bold" fill="#2b2b2b">The people</text>
+<text x="40" y="1172" font-size="13" fill="#24508a"><tspan font-weight="bold">wise man</tspan> (forest): wants the egyptian treasure; gives the lantern of truth.</text>
+<text x="40" y="1194" font-size="13" fill="#24508a"><tspan font-weight="bold">mage</tspan> (mage place): wants the phoenix egg and the flower of life; gives the mage permission and the magic stick.</text>
+<text x="40" y="1224" font-size="12" fill="#555">Drawn for GordonOS from the game's own data. The game is a port of adventure-game-prolog by BENNAYM (MIT licence; see NOTICE).</text>
+</svg>

@@ -26,11 +26,13 @@ boot task.
 
 BASIC's program RAM is a persistent 64 KB REU working file (`basicwrk`) —
 open it with `run basic` (reused if present, created if absent, deleted on
-`exit`).
+`exit`). Work files like it are hidden: `dir` leaves them out and `dir /h`
+lists them.
 
 GordonProlog is `run prolog`: type `assert(likes(mary, wine)).`, then
 `likes(mary, X).`, or start with a sample program, `run prolog family`, and ask
-`grandparent(tom, X).` Its clause database is a 64 KB REU file, `prolog.db`,
+`grandparent(tom, X).` For a game, `run prolog dungeon` and then `start.` play a text
+adventure. Its clause database is a 64 KB REU file, `prolog.db`,
 made on the first run; `save(name).` keeps a program as `name.pl`.
 
 Everything in the image — a saved BASIC program, a tune, a picture — can be
@@ -115,7 +117,7 @@ All 26 are bundled in the REU image:
 | File | Usage | What it does |
 |---|---|---|
 | `ps.com` | `ps` | List tasks: `id pri addr size name` per ALIVE task |
-| `dir.com` | `dir [/w\|/p] [pattern]` | List REU FS files: name + size, footer `N file(s) $xxxx free`. `/w` = two columns per line, `/p` = pause every 24 lines, `pattern` = wildcard filter (`*` any run, `?` any single character) — e.g. `dir *.com` or `dir /w *.tsk`. A `*` straight after the size marks a read-only file (`basic.msg   $0456*`) |
+| `dir.com` | `dir [/w\|/p\|/h] [pattern]` | List REU FS files: name, access and size, footer `N file(s) $xxxx free`. `/w` = two columns per line, `/p` = pause every 24 lines, `/h` = list hidden files too (marked `h`), `pattern` = wildcard filter (`*` any run, `?` any single character) — e.g. `dir *.com` or `dir /w *.tsk`. Each line shows `r` for a read-only file or `w` for a writable one between the name and the size (`basic.msg   r $0456`) |
 | `time.com` | `time [hhmmss [am\|pm]]` | Show the clock, or set it |
 | `kill.com` | `kill <id>` | Kill a task (cascades to its thread-spawned children). If the task — or the task that spawned it — declared **`sid.lib`**, the SID is silenced afterwards: a killed player never runs its own hush, so the chip would otherwise hold its last note |
 | `pause.com` | `pause <id>` | Pause a task |
@@ -127,7 +129,7 @@ All 26 are bundled in the REU image:
 | `rename.com` | `rename <old> <new>` | Rename an REU FS file |
 | `copy.com` | `copy <src> <dst>` | Copy an REU FS file under a new name (streams through a 4-page C64 scratch buffer; destination must not already exist) |
 | `del.com` | `del <pattern>` | Delete every REU FS file matching a wildcard pattern (`*` any run, `?` any single char); a plain name deletes exactly that file. A read-only file is refused and named (`? basic.msg is read-only`) — the files an image is built with carry that bit; `attrib -r <name>` clears it |
-| `attrib.com` | `attrib [+r\|-r] [pattern]` | Show or set the REU FS read-only attribute. Bare `attrib` lists every file with `read-only` or `writable`; `+r` makes the matching files read-only (`del` and `rename` then refuse them); `-r` makes them writable again. `pattern` is a wildcard like `dir`'s |
+| `attrib.com` | `attrib [+r\|-r\|+h\|-h] [pattern]` | Show or set the REU FS attributes. Bare `attrib` lists every file with `read-only` or `writable`, and `hidden` where it is; `+r` makes the matching files read-only (`del` and `rename` then refuse them); `-r` makes them writable again; `+h` hides them from `dir` and BASIC's `DIR` (`dir /h` still lists them) and `-h` shows them again. `pattern` is a wildcard like `dir`'s |
 | `compact.com` | `compact`, `compact check` | `compact check` is the same walk read-only: it prints the file and deleted-slot counts and the bytes `compact` would reclaim, and names the slot and offset if the directory is inconsistent (`? fs corrupt at slot N`), changing nothing (`fstest` and `compact check` are the two safe things to run on an image you are unsure of). Reclaim REU FS space. `del` only tombstones a file — its bytes and its directory slot leak permanently — so `compact` packs the live files down to the front, frees the tombstone slots and resets the allocator so the free-space figure `dir` shows is accurate. Refuses to run while any other task is alive: it prints `? busy - N task(s) must be killed` and lists them (kill them first — a task saving mid-compaction would be overwritten). Can take a few seconds; nothing is erased |
 | `banner.com` | `banner <file> <row> <col>` | Draw a `.bnr` custom-glyph banner at (row, col) on the shell's screen (base name ≤ 7 chars) |
 | `sidrst.com` | `sidrst` | Reset the SID chip (zeroes `$D400`–`$D418`). The manual fallback for a stuck note: `kill` already clears the chip when the victim (or its spawner) declared `sid.lib`, so this is for a task that died another way, or for a SID left sounding by something that declared nothing |
@@ -157,7 +159,7 @@ All 23 are bundled in the REU image. `run <name>` loads `<name>.tsk`:
 |---|---|---|
 | `shell.tsk` | `run shell` | The interactive shell itself. This is a re-entrant task that is started automatically when the system boots, but you can also run multiple copies of it if you wish |
 | `basic.tsk` | `run basic` | Gordon BASIC interpreter (EhBASIC) + line editor + bitmap-graphics commands (`mode`/`pen0`–`pen3`/`plot`/`circle`/…); opens the persistent REU working file `basicwrk` (reused if present, created if absent, deleted on `exit`). See the [Gordon Basic language reference](docs/gordonbasic.md) |
-| `prolog.tsk` | `run prolog [program]` | GordonProlog, a full Edinburgh Prolog on its own screen: facts, rules and queries at a `?-` prompt, backtracking, grammar rules, `findall`/`bagof`/`setof`, 32-bit arithmetic, `read/1` and `get_char/1`; clauses in a 64 KB REU database file; `consult`/`save`/`listing` of `.pl` files. `run prolog family` starts with a sample loaded (also `hanoi`, `lists`, `maths`, `queens`); `halt.` leaves. SHIFT with `-` `=` `*` up-arrow `@` types `_` `\` `{` `}` `@`. See the [GordonProlog guide](docs/prolog.md) |
+| `prolog.tsk` | `run prolog [program]` | GordonProlog, a full Edinburgh Prolog on its own screen: facts, rules and queries at a `?-` prompt, backtracking, grammar rules, `findall`/`bagof`/`setof`, double-quoted strings, 32-bit arithmetic, `read/1` and `get_char/1`, `see`/`tell`/`told` for files of data; clauses in a 64 KB REU database file; `consult`/`save`/`listing` of `.pl` files. `run prolog family` starts with a sample loaded (also `hanoi`, `lists`, `maths`, `queens`, and `dungeon`, a text adventure: `start.` plays it); `halt.` leaves. SHIFT with `-` `=` `*` up-arrow `@` types `_` `\` `{` `}` `@`. See the [GordonProlog guide](docs/prolog.md) |
 | `edit.tsk` | `run edit <file>` | Full-screen 25×40 editor: opens the file or starts blank; the document grows on the fly (24-line chunks are kMalloc'd/freed as you type, up to 192 lines), two-way scrolling, insert/overwrite modes, saves back to the same file. `STOP+M` marks a selection (cursor keys extend it, highlighted in reverse video); `STOP+Y` copies it, `STOP+K` cuts it, `STOP+P` pastes the clipboard at the cursor |
 | `maze.tsk` | `run maze` | Animated 10 PRINT maze renderer. `q` exits (or `kill` it from the shell) |
 | `clock.tsk` | `run clock` | Clock at (0,0) on the shared screen. It only *displays* the CIA #1 TOD, so set it first with `time hh:mm[:ss] [am|pm]`; accurate only at 100% emulation speed, and it loses time under REU load |

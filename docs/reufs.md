@@ -103,16 +103,19 @@ python3 reufs.py selftest
 `read-only`, `hidden`, or both:
 
 ```
-musedit.tsk       22.0 KB  offset 97112  read-only
-commodo.mus        1.7 KB  offset 245172
+musedit.tsk     22.0 KB  offset 101825  read-only
+commodo.mus      1.7 KB  offset 310134
+fonts.map          11 B  offset 4014072  read-only  hidden
 ...
-178 file(s), 3920.0 KB used of 15500.0 KB, 11580.0 KB free
+179 file(s), 3920.0 KB used of 15500.0 KB, 11580.0 KB free
 ```
 
-An image the machine has run in also holds the programs' work files, whose entries
-are hidden (`basicwrk`, musedit's `.wrk`/`.wrs`, `prolog.db`, `prolog.out`); `ls`
-lists them with `hidden` after the size, and the machine's `dir` leaves them out
-unless it is given `/h`.
+`fonts.map` (the extension-to-font pairs `edit` reads) comes hidden from the build, as
+does anything a program keeps for itself: an image the machine has run in also holds the
+work files, whose entries are hidden (`basicwrk`, musedit's `.wrk`/`.wrs`, `prolog.db`,
+`prolog.out`, and `edit`'s `ed<slot>i`, `ed<slot>0`-`3`, `ed<slot>c`, `ed<slot>u` and
+`ed<slot>r` while an editor runs). `ls` lists them with `hidden` after the size, and the
+machine's `dir` leaves them out unless it is given `/h`.
 
 `put` and `import` **replace silently** — they are for scripts, where a prompt
 would be a nuisance. The window is the interactive one. `export` likewise
@@ -209,7 +212,7 @@ the host is one the machine could have written itself.
 | **Where data goes** | Appended at `nextFreeOffset`, which then advances by the size. The first slot whose two size bytes are zero is used. |
 | **Tombstones** | Delete sets bit 7 and blanks the name but **keeps the extent**, so the space returns only when `compact` runs on the machine. The host tools never compact. |
 | **Read-only** | Flags bit 6: the files `tools/build-reu.ps1` seeds carry it (except the tunes), and the machine's `del` and `rename` refuse them. `put`/`rm` refuse one with code 8 too unless `--force`, which is the host's way past — the machine's is `attrib` or `format`. |
-| **Hidden** | Flags bit 5: `dir` and BASIC's `DIR` leave such a file out (`dir /h` lists it, its access field two letters -- `r` or `w`, then `h`), while the tools and every other call treat it like any file. The machine's `attrib +h`/`-h` sets and clears it, and the programs' work files carry it (`basicwrk`, musedit's `.wrk`/`.wrs`, `prolog.db`, `prolog.out`). `ls` says `hidden`. |
+| **Hidden** | Flags bit 5: `dir` and BASIC's `DIR` leave such a file out (`dir /h` lists it, its access field two letters -- `r` or `w`, then `h`), while the tools and every other call treat it like any file. The machine's `attrib +h`/`-h` sets and clears it, and the programs' work files carry it (`basicwrk`, musedit's `.wrk`/`.wrs`, `prolog.db`, `prolog.out`, `edit`'s `ed<slot>` files); `fonts.map` is seeded hidden too. `ls` says `hidden`. |
 | **Slots** | 511 usable entries (slot 0 is the header). |
 | **One file** | At most **65,535 bytes** — the size field is 16-bit. |
 | **Capacity** | `$3000` in bank 5 plus `$10000` per bank above it: **15.1 MB** on a 16 MB REU. |

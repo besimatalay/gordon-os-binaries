@@ -545,8 +545,10 @@ characters in all, leading spaces not counted); two clauses can share a line.
 A name has at most 8 characters; `.pl` is added. A clause that does not read
 stops the load with `? syntax error, line N`, keeping the clauses before it.
 
-A file can be written with `edit` and read with `type`; run `setfont prolog`
-first (see [the keyboard and the font](#the-keyboard-and-the-font)). Files are
+A program can be written and changed in the editor: `run edit <name>.pl` opens it in
+`prolog.fnt` by itself and puts the previous font back when you quit
+([edit.md](edit.md#fonts)). To read one with `type`, run `setfont prolog` first (see
+[the keyboard and the font](#the-keyboard-and-the-font)). Files are
 stored in screen codes, each line ended by CR and NUL, as `edit` writes them.
 
 ### The sample programs
@@ -667,8 +669,10 @@ has elsewhere. `|`, `[`, `]` and `^` are in both fonts.
   same, unless they print one of the five codes.
 - **When Prolog leaves** with `halt.`, the font that was set before it started
   comes back.
-- **To read or edit a `.pl` file** with `type` or `edit`, run `setfont prolog`
-  first, and `setfont gordon` afterwards. The keys above type the same
+- **To edit a `.pl` file**, `run edit <name>.pl`: the editor installs `prolog.fnt`
+  for a `.pl` name (from the image's `fonts.map`) and puts the previous font back
+  when it quits. **To read one with `type`**, run `setfont prolog` first, and
+  `setfont gordon` afterwards. The keys above type the same
   characters in `edit`, which stores them as typed, so a program written in it
   loads as written.
 - **If Prolog is killed** instead of halted, `prolog.fnt` stays set.

@@ -31,9 +31,11 @@ fighting the kernel for a register the kernel will overwrite next frame.
 
 What that buys is an OS with **enough in it to carry a serious application**, not just a
 demo that proves it boots. [The tune editor](docs/musedit.md) is a tracker and editor for
-Sidplayer tunes with a 64 KB score in the REU, and
+Sidplayer tunes with a 64 KB score in the REU,
 [GordonPaint](docs/gordonpaint.md) is a 1351 paint program with thirteen tools and an undo
-ring — both ordinary tasks, using the same calls any new program would use. The sound
+ring, and [the editor](docs/edit.md) holds a 4,096-line document in the REU with undo,
+redo and a clipboard — all ordinary tasks, using the same calls any new program would
+use. The sound
 library plays the two halves of a six-voice tune on **two SID chips at once** — one
 channel per chip, swapped between jiffies through the REU, with the second chip's address
 published so the OS can silence a chip whose player is gone — and it can also mirror one
@@ -241,10 +243,14 @@ Key features:
   all a 200% machine needs
 - Full-screen text editor - the `edit` task: 25×40, insert/overwrite modes,
   two-way scrolling with content-aware cursor movement; the document grows on
-  the fly (24-line chunks are kMalloc'd/freed as you type, up to 192 lines).
+  the fly up to 4,096 lines and 64 KB, kept in hidden REU working files behind
+  a record cache, so its size costs the pool nothing, and a `.pl` file opens in
+  `prolog.fnt` by itself (the image's `fonts.map`). A save cannot lose the
+  previous file: it writes a temporary, renames the old file aside and swaps.
   Region editing: `STOP+M` marks a selection (cursor keys extend it, drawn in
-  reverse video), `STOP+Y` copies it to an in-memory clipboard, `STOP+K` cuts
-  it, `STOP+P` pastes at the cursor
+  reverse video), `STOP+Y` copies it to the clipboard, `STOP+K` cuts
+  it, `STOP+P` pastes at the cursor; `STOP+U` undoes the last change and
+  `STOP+R` redoes it, a run of typing or a paste as one step
 - Batch file support as .bat files
 - Dynamic loading of charsets as .fnt files
 - Sprite sheets as .spr files (64-byte frames, frame *N* at file offset *N*×64)

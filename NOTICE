@@ -206,6 +206,46 @@ This repository holds no source note beyond those strings, so they are reproduce
 and no further claim is made about the arrangements. `run sidplay <name>` plays any of them, and
 `run musedit <name>` opens any of them for editing.
 
+Contrapunctus XII rectus a 4 - score transcription
+--------------------------------------------------
+`music/cpcts12.mus` and `music/cpcts12.str` are this repository's own transcription of
+J. S. Bach's **Contrapunctus XII rectus a 4** from *Die Kunst der Fuge*, BWV 1080. The
+notes were read from a printed four-staff score of the piece -- one staff per voice, as
+the edition prints it -- and written out as a Sidplayer score here. The composition is
+long out of copyright, and no edition's typesetting or recording is used: what ships is
+the note data, and the voices, waveforms, envelopes, tempo and the two-chip layout are
+this repository's own work.
+
+The pair is arranged for two SID chips the way the piece is laid out: the outer voices
+(first and fourth) play on **both** halves, the second voice belongs to the `.mus` (the
+left chip) and the third to the `.str` (the right chip), so `run sidplay cpcts12` with a
+second SID chip gives the four parts complete, and `run musedit cpcts12` edits the pair.
+
+Contrapunctus IV a 4 - score transcription
+------------------------------------------
+`music/cpcts04.mus` and `music/cpcts04.str` are this repository's own transcription of
+J. S. Bach's **Contrapunctus IV a 4** from *Die Kunst der Fuge*, BWV 1080. The notes were
+read from the four-staff score of the piece published by teoria.com
+(https://www.teoria.com/res/pdf/articles/kdf/04-Contrapunctus-IV.pdf) -- one staff per
+voice, as the edition prints it -- and written out as a Sidplayer score here. The
+composition is long out of copyright, and no edition's typesetting or recording is used:
+what ships is the note data, and the voices, waveforms, envelopes, tempo and the two-chip
+layout are this repository's own work.
+
+The pair is arranged for two SID chips with the upper pair shared: the first and second
+voices play on **both** halves, the third voice belongs to the `.mus` (the left chip) and
+the fourth to the `.str` (the right chip), so `run sidplay cpcts04` with a second SID chip
+gives the four parts complete, and `run musedit cpcts04` edits the pair.
+
+Contrapunctus IV a 4 - structural analysis
+------------------------------------------
+The `FLG` caption commands placed in the two files -- the subject, the tonal answer, the
+episodes, the middle entries and their keys, the two stretti, the closing entries --
+follow the analysis of the piece published by teoria.com, "Contrapunctus IV from the Art
+of the Fugue" by Jose Rodriguez Alvira
+(https://www.teoria.com/en/articles/kdf/IV/index.php), checked against the score as read
+for the transcription. The caption codes and wording are this repository's own work.
+
 Tetris "A Theme (Korobeiniki)" - sheet music source
 ---------------------------------------------------
 The melody and bass line of `music/tetris.mus` were read from a MIDI made

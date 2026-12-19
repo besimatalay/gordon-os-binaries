@@ -75,6 +75,8 @@ what you get by following the [quick start](quickstart.binaries.md).
 | **pan**: a 640×400 picture as a window on the screen | **bars**: 17 colour bands a frame from raster splits |
 | ![Gordon Basic](docs/img/basic.png) | ![granim](docs/img/granim.gif) |
 | **Gordon Basic** ([language reference](docs/gordonbasic.md)) | **granim**: 360 frames at 24 fps out of the REU |
+| ![bchdemo](docs/img/bchdemo.png) | ![hnydemo](docs/img/hnydemo.png) |
+| **bchdemo**: Contrapunctus IV drawn from the player's own clock — four lanes, and the caption the tune writes itself | **hnydemo**: a holiday tree and a greeting, the `fuguegm` fugue on both chips |
 | ![GordonProlog](docs/img/prolog.png) | ![dungeon.pl](docs/img/prolog-dungeon.png) |
 | **GordonProlog** sorting lists: quicksort, merge sort and more from the `lists` sample | **dungeon**, the text adventure in Prolog ([its guide](docs/dungeon.md)): into the village, into the house, the sword picked up |
 
@@ -264,21 +266,30 @@ Key features:
   the format has, jumps by bar, undo/redo — and `SHIFT`+`S` writes the tune back.
   The score is a 64 KB scratch copy in the REU filesystem, so it can be far longer
   than the 64 KB the original Sidplayer had to share with its own editor. Its cold
-  code rides in `musedit.ovl`, five overlay pieces sharing one 2,304-byte window. Sixteen
+  code rides in `musedit.ovl`, five overlay pieces sharing one 2,304-byte window. Eighteen
   tunes ship to try it on, including `ringmod`, `syncmod`, `layla` and `daytrip`,
-  and three six-voice pairs — `axelf`, `jmsbnd` and `fuguegm`, each with its `.str` right
-  channel — which `run sidplay <tune>` plays on **two SID chips**. `run sidplay
+  and five six-voice pairs — `axelf`, `jmsbnd`, `fuguegm`, `cpcts12` and `cpcts04`, each
+  with its `.str` right channel — which `run sidplay <tune>` plays on **two SID chips**. `run sidplay
   <tune>` plays any of them without the editor — see
   the [tune editor guide](docs/musedit.md)
 - **Two SID chips** - `sid.lib` plays the two halves of a six-voice tune at once:
   `<name>.mus` on `$D400` and `<name>.str` on a second chip at `$DE00`, one stream
   resident and the other waiting in its own REU shadow, swapped between jiffies so
-  both stay in step. `run sidplay <tune>` picks a pair up automatically (three ship:
-  `axelf`, `jmsbnd`, `fuguegm`), `1 0 0 5` **mirrors** one tune onto both chips from
+  both stay in step. `run sidplay <tune>` picks a pair up automatically (five ship:
+  `axelf`, `jmsbnd`, `fuguegm`, `cpcts12`, `cpcts04`), `1 0 0 5` **mirrors** one tune onto both chips from
   a single stream, and `1 0 0 6` plays a pair's right half on the second chip alone.
   On a one-chip machine a forced pair reports `? no sid2` and the auto path plays the
   left channel. `run hnydemo` shows it off: a holiday tree with asterisk snow and a
-  greeting, playing the bundled `fuguegm` fugue one half per chip
+  greeting, playing the bundled `fuguegm` fugue one half per chip. `run bchdemo` is the
+  music **drawn**: Contrapunctus IV from The Art of Fugue (`cpcts04`) as a four-lane roll of 40 pitch
+  lines a voice, one column an eighth, swept from the player's published `SID_POS_TICK`,
+  with the bar number from `sidMeasure`, and a caption line the tune writes itself with
+  its `FLG` commands: each landmark of the fugue (the subject, the tonal answer, an
+  episode, each middle entry in its key, the two stretti, the closing cadence) is
+  announced in that voice's own colour. That is the showcase -- the tune driving the
+  program: the player's clock sets the sweep, `sidMeasure` sets the bar, and the `FLG`
+  operands are the lesson in fugue form the music gives as it plays. The tune plays once
+  and the demo leaves a few seconds after the end.
 - **GordonPaint** - `run grpaint <name>` is the paint program the mouse exists
   for: a canvas in hires (320x200) or multicolour (160x200), a palette and tool
   band over the bottom two cell rows (thirteen tiles plus the four multicolour

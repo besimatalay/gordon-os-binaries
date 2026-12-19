@@ -263,7 +263,8 @@ Key features:
   rests, row insert across all three voices, a command panel covering every effect
   the format has, jumps by bar, undo/redo — and `SHIFT`+`S` writes the tune back.
   The score is a 64 KB scratch copy in the REU filesystem, so it can be far longer
-  than the 64 KB the original Sidplayer had to share with its own editor. Sixteen
+  than the 64 KB the original Sidplayer had to share with its own editor. Its cold
+  code rides in `musedit.ovl`, five overlay pieces sharing one 2,304-byte window. Sixteen
   tunes ship to try it on, including `ringmod`, `syncmod`, `layla` and `daytrip`,
   and three six-voice pairs — `axelf`, `jmsbnd` and `fuguegm`, each with its `.str` right
   channel — which `run sidplay <tune>` plays on **two SID chips**. `run sidplay

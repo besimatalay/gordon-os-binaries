@@ -464,7 +464,9 @@ non-zero value sets (the pixel then shows `pen1`'s colour); in multicolor
 
 - `cursor 0|1` — hide/show the text cursor.
 - `shadow 0|1` — disable/enable the char-shadow mirror (used by the line
-  editor).
+  editor to read its rows back with `kReadRow`). BASIC arms it at start-up —
+  the mirror is opt-in per task — so `shadow 0` turns the editor's read-back
+  off and `shadow 1` turns it back on.
 - `scroll top,bottom` — set the scroll region (inclusive rows) and move
   the cursor to its top-left corner.
 - `scrollby n` — scroll the current region by `n` rows: a positive `n` scrolls

@@ -57,27 +57,27 @@ what you get by following the [quick start](quickstart.binaries.md).
 
 | | |
 |---|---|
-| ![the shell](docs/img/shell-session.png) | ![the task pool](docs/img/pool.png) |
+| <img src="docs/img/shell-session.png" alt="the shell" width="400"> | <img src="docs/img/pool.png" alt="the task pool" width="400"> |
 | `ver`, `me` and `ps` at the shell | `pool`: 115 pool pages, the libraries at the top |
-| ![GordonPaint on a new canvas](docs/img/grpaint-new.png) | ![the editor](docs/img/edit.png) |
+| <img src="docs/img/grpaint-new.png" alt="GordonPaint on a new canvas" width="400"> | <img src="docs/img/edit.png" alt="the editor" width="400"> |
 | **GordonPaint**, a new canvas with the band up | the **editor**, status bar and all |
-| ![musedit](docs/img/musedit.png) | ![musedit playing](docs/img/musedit-play.png) |
+| <img src="docs/img/musedit.png" alt="musedit" width="400"> | <img src="docs/img/musedit-play.png" alt="musedit playing" width="400"> |
 | **musedit**: a tune open, the cursor on its command line | **musedit** playing: the head counts rows |
-| ![gortris](docs/img/gortris-play.png) | ![gorkanoid](docs/img/grknoid-play.png) |
+| <img src="docs/img/gortris-play.png" alt="gortris" width="400"> | <img src="docs/img/grknoid-play.png" alt="gorkanoid" width="400"> |
 | **gortris**: three pieces landed, one falling | **gorkanoid**: a damaged wall, ball in play |
-| ![gfxdemo](docs/img/gfxdemo.png) | ![spirog](docs/img/spirog.png) |
+| <img src="docs/img/gfxdemo.png" alt="gfxdemo" width="400"> | <img src="docs/img/spirog.png" alt="spirog" width="400"> |
 | **gfxdemo**: a spider-web weave drawn with `kLine` | **spirog**: a hypotrochoid from an integer sine table |
-| ![sprdemo](docs/img/sprdemo.png) | ![dir *.com](docs/img/dir-com.png) |
+| <img src="docs/img/sprdemo.png" alt="sprdemo" width="400"> | <img src="docs/img/dir-com.png" alt="dir *.com" width="400"> |
 | **sprdemo**: eight sprite balls, per-pixel collision | `dir *.com`: the commands in the image |
-| ![sprmult](docs/img/sprmult.png) | ![ticker](docs/img/ticker.png) |
+| <img src="docs/img/sprmult.png" alt="sprmult" width="400"> | <img src="docs/img/ticker.png" alt="ticker" width="400"> |
 | **sprmult**: sixteen balls on the eight hardware slots | **ticker**: the fine scroll moving a message a pixel a frame |
-| ![pan](docs/img/pan.png) | ![bars](docs/img/bars.png) |
+| <img src="docs/img/pan.png" alt="pan" width="400"> | <img src="docs/img/bars.png" alt="bars" width="400"> |
 | **pan**: a 640×400 picture as a window on the screen | **bars**: 17 colour bands a frame from raster splits |
-| ![Gordon Basic](docs/img/basic.png) | ![granim](docs/img/granim.gif) |
+| <img src="docs/img/basic.png" alt="Gordon Basic" width="400"> | <img src="docs/img/granim.gif" alt="granim" width="400"> |
 | **Gordon Basic** ([language reference](docs/gordonbasic.md)) | **granim**: 360 frames at 24 fps out of the REU |
-| ![GordonProlog](docs/img/prolog.png) | ![dungeon.pl](docs/img/prolog-dungeon.png) |
+| <img src="docs/img/prolog.png" alt="GordonProlog" width="400"> | <img src="docs/img/prolog-dungeon.png" alt="dungeon.pl" width="400"> |
 | **GordonProlog** sorting lists: quicksort, merge sort and more from the `lists` sample | **dungeon**, the text adventure in Prolog ([its guide](docs/dungeon.md)): into the village, into the house, the sword picked up |
-| ![bchdemo](docs/img/bchdemo.png) | ![hnydemo](docs/img/hnydemo.png) |
+| <img src="docs/img/bchdemo.png" alt="bchdemo" width="400"> | <img src="docs/img/hnydemo.png" alt="hnydemo" width="400"> |
 | **bchdemo**: Contrapunctus IV drawn from the player's own clock — four lanes, and the caption the tune writes itself | **hnydemo**: a holiday tree and a greeting, the `fuguegm` fugue on both chips |
 
 ## Guides

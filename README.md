@@ -72,13 +72,13 @@ what you get by following the [quick start](quickstart.binaries.md).
 | ![sprmult](docs/img/sprmult.png) | ![ticker](docs/img/ticker.png) |
 | **sprmult**: sixteen balls on the eight hardware slots | **ticker**: the fine scroll moving a message a pixel a frame |
 | ![pan](docs/img/pan.png) | ![bars](docs/img/bars.png) |
-| **pan**: a 640×400 picture as a window on the screen | **bars**: demonstrating raster splits — 17 colour bands a frame |
+| **pan**: a 640×400 picture as a window on the screen | **bars**: 17 colour bands a frame from raster splits |
 | ![Gordon Basic](docs/img/basic.png) | ![granim](docs/img/granim.gif) |
 | **Gordon Basic** ([language reference](docs/gordonbasic.md)) | **granim**: 360 frames at 24 fps out of the REU |
-| ![GordonProlog](docs/img/prolog.png) | ![dungeon.pl](docs/img/prolog-dungeon.png) |
-| **GordonProlog** sorting lists: quicksort, merge sort and more from the `lists` sample | **dungeon**, the text adventure in Prolog ([its guide](docs/dungeon.md)): a wise man, into the village, into the house, the sword picked up |
 | ![bchdemo](docs/img/bchdemo.png) | ![hnydemo](docs/img/hnydemo.png) |
 | **bchdemo**: Contrapunctus IV drawn from the player's own clock — four lanes, and the caption the tune writes itself | **hnydemo**: a holiday tree and a greeting, the `fuguegm` fugue on both chips |
+| ![GordonProlog](docs/img/prolog.png) | ![dungeon.pl](docs/img/prolog-dungeon.png) |
+| **GordonProlog** sorting lists: quicksort, merge sort and more from the `lists` sample | **dungeon**, the text adventure in Prolog ([its guide](docs/dungeon.md)): into the village, into the house, the sword picked up |
 
 ## Guides
 

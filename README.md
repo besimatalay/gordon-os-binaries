@@ -54,8 +54,8 @@ program loaded.
 cc65 C on the host and compiled into the same relocatable task binary as an assembly task.
 Every kernel entry, library call and syscall is bound, including the REU filesystem,
 graphics, sprites, SID, IPC, mouse, joystick, overlays and `fp.lib`; the runtime supplies the
-I/O hooks, heap and a hand-written 6502 `printf`. Seventeen C demos ship in the image
-(`hello`, `cgets`, `ctsk` and one per library) — see the [C guide](docs/c.md) and the
+I/O hooks, heap and a hand-written 6502 `printf`. Eighteen C demos ship in the image
+(`hello`, `cgets`, `ctsk`, `cthread` and one per library) — see the [C guide](docs/c.md) and the
 [complete C reference](docs/c-reference.md).
 
 ## Screenshots
@@ -217,8 +217,8 @@ Key features:
 - **C task development (experimental)** - write a task in ordinary cc65 C on the
   host and compile it into the same relocatable task binary as an assembly task;
   every kernel entry, library call and syscall is bound. Host toolchain: cc65
-  V2.19 (no compiler on the C64). Seventeen C demos ship (`hello`, `cgets`,
-  `ctsk` and one per library). See the [C guide](docs/c.md) and the
+  V2.19 (no compiler on the C64). Eighteen C demos ship (`hello`, `cgets`,
+  `ctsk`, `cthread` and one per library). See the [C guide](docs/c.md) and the
   [complete C reference](docs/c-reference.md)
 - REU-accelerated context switches - each task gets its own full 256-byte
   stack, saved/restored by DMA

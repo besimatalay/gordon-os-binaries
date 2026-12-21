@@ -142,6 +142,13 @@ class FsError(Exception):
 
 
 # --- names ------------------------------------------------------------------
+#  The three NAME_CHARS whose screen code is not their ASCII byte (the SHIFT
+#  keys produce the C64 glyph codes, as keyTableShift in src/kernel/keyboard.inc
+#  says): `[` $1B, `]` $1D, `^` $1E.
+GLYPH_SCREEN = {"[": 0x1B, "]": 0x1D, "^": 0x1E}
+GLYPH_ASCII = {v: k for k, v in GLYPH_SCREEN.items()}
+
+
 def encode_name(name):
     """The bytes the directory stores for `name` (screen codes, unterminated)."""
     out = bytearray()
@@ -150,7 +157,10 @@ def encode_name(name):
         if not 0x20 <= o <= 0x7E:
             raise FsError("a name cannot hold %r -- the filesystem stores "
                           "screen codes, so use printable ASCII" % ch, 3)
-        out.append(o - 96 if 0x61 <= o <= 0x7A else o)
+        if ch in GLYPH_SCREEN:
+            out.append(GLYPH_SCREEN[ch])
+        else:
+            out.append(o - 96 if 0x61 <= o <= 0x7A else o)
     return bytes(out)
 
 
@@ -160,7 +170,10 @@ def decode_name(raw):
     for b in raw:
         if b in (0, 0x20):
             continue
-        out.append(chr(96 + b) if 1 <= b <= 26 else chr(b))
+        if b in GLYPH_ASCII:
+            out.append(GLYPH_ASCII[b])
+        else:
+            out.append(chr(96 + b) if 1 <= b <= 26 else chr(b))
     return "".join(out)
 
 
@@ -619,7 +632,9 @@ def _selftest():
        bytes([0x01, 0x5F, 0x02, 0x2E, 0x02, 0x09, 0x0E]))
     ok("encode digits", encode_name("llama44.anm") ==
        bytes([0x0C, 0x0C, 0x01, 0x0D, 0x01, 0x34, 0x34, 0x2E, 0x01, 0x0E, 0x0D]))
-    for probe in ("musedit.tsk", "a_b.bin", "llama44.anm", "MUSIC.MUS", "a"):
+    ok("encode the shifted glyphs []^ as the keyboard's screen codes",
+       encode_name("a[b]^") == bytes([0x01, 0x1B, 0x02, 0x1D, 0x1E]))
+    for probe in ("musedit.tsk", "a_b.bin", "llama44.anm", "MUSIC.MUS", "a", "a[b]^"):
         raw = encode_name(probe).ljust(NAME_FIELD, b"\x20")
         ok("round trip %s" % probe, decode_name(raw) == probe)
 

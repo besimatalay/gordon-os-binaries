@@ -50,6 +50,14 @@ taking turns in one 2 KB window, and its clause database is a 64 KB file in the 
 holds thousands of clauses. `run prolog`, or `run prolog family` to start with a sample
 program loaded.
 
+**And there is C** (experimental, in active development): a task can be written in ordinary
+cc65 C on the host and compiled into the same relocatable task binary as an assembly task.
+Every kernel entry, library call and syscall is bound, including the REU filesystem,
+graphics, sprites, SID, IPC, mouse, joystick, overlays and `fp.lib`; the runtime supplies the
+I/O hooks, heap and a hand-written 6502 `printf`. Seventeen C demos ship in the image
+(`hello`, `cgets`, `ctsk` and one per library) — see the [C guide](docs/c.md) and the
+[complete C reference](docs/c-reference.md).
+
 ## Screenshots
 
 Captured from a real VICE run of the binaries in this repository - what you see below is
@@ -99,6 +107,8 @@ the image:
 | [docs/dungeon.md](docs/dungeon.md) | `dungeon`, the Prolog text adventure: the commands, the world and its map, a walkthrough, and the port's provenance |
 | [docs/sidplay.md](docs/sidplay.md) | The music player: `run sidplay <name>`, the modes, the two-chip pairs and the bundled tunes |
 | [docs/reufs.md](docs/reufs.md) | Moving files between your computer and the image: the window, the command line, and every rule the filesystem imposes |
+| [docs/c.md](docs/c.md) | Writing C tasks for GordonOS (experimental): building, the runtime, the C subset, full examples, demos and rules |
+| [docs/c-reference.md](docs/c-reference.md) | The complete C language and GordonOS API reference: keywords, operators, structs, constants and every binding |
 
 ## The files
 
@@ -204,6 +214,12 @@ Key features:
 - Shared floating-point library - `fp.lib` (the EhBASIC FP core) consumed
   by BASIC and the `fpdemo` task, which draws a sine + cosine wave pixel by
   pixel across the full bitmap
+- **C task development (experimental)** - write a task in ordinary cc65 C on the
+  host and compile it into the same relocatable task binary as an assembly task;
+  every kernel entry, library call and syscall is bound. Host toolchain: cc65
+  V2.19 (no compiler on the C64). Seventeen C demos ship (`hello`, `cgets`,
+  `ctsk` and one per library). See the [C guide](docs/c.md) and the
+  [complete C reference](docs/c-reference.md)
 - REU-accelerated context switches - each task gets its own full 256-byte
   stack, saved/restored by DMA
 - Per-task ZP preservation - tasks can preserve their own zero-page (ZP)

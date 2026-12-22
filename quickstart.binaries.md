@@ -197,7 +197,7 @@ Three of the bundled tasks have full guides under `docs/`: [the editor](docs/edi
 
 ## `.lib` shared libraries
 
-These fourteen library files are bundled in the REU image and are loaded
+These fifteen library files are bundled in the REU image and are loaded
 automatically when a task needs them (each task declares its own `libMask` bits
 in its header). The filesystem is **two** libraries so that a task which only reads
 does not hold the write half:
@@ -214,6 +214,7 @@ does not hold the write half:
 | `ipc.lib` | `ipctest` | Four lock-free single-producer/single-consumer **byte channels** between tasks, each with a 128-byte ring in the library's own data: `kIpcPost` (blocks by yielding while that ring is full) and `kIpcPick` (never blocks; `C=1` when the channel is empty). No kernel buffer, no syscall, no caller ZP |
 | `sprite.lib` | `godzi`, `grknoid`, `grpaint`, `musedit`, `sprdemo`, `sprmult` | All eight VIC sprites: `kSpriteSheet`/`kSpriteFrame`/`kSpritePos`/`kSpriteReg` (plus the resident `kSpriteCollide`). The shadow lives in the kernel and belongs to whichever task owns the display; each task's shadow, sheet records and frame indices are saved per slot in the REU and handed over with the display, so two sprite tasks coexist |
 | `overlay.lib` | `ovltest`, `prolog`, `musedit`, and any task with overlays | **Task overlays**: code a task keeps in up to ten 64 KB overlay files beside its own file, brought one overlay at a time into a window in its image and relocated for the task's page delta (lib id 13, lazy) |
+| `stdio.lib` | C tasks using `printf`, `puts`, `malloc` or `free` | **Shared C runtime**: `kCrtPrintf`, `kCrtPuts`, `kCrtMalloc`, `kCrtFree`, the formatter/`puts`/heap code and a private screen converter, over the resident kernel entries, with the state in the task's fixed `CRT_ZP` block (lib id 14, lazy) |
 | `sprmult.lib` | `sprmult` | **Hardware sprite multiplexing**: sixteen virtual sprites on the VIC's eight slots — the sort, the split of overlapping sprites into parts, the per-frame schedule and the frame hook that re-parks the slots at each split. The art still comes from `sprite.lib` (a library may not call a library, so the task loads it) |
 | `mouse.lib` | `grpaint`, `mtest`, `musedit` | The Commodore **1351** on control port 2: `MOUSE_READ` (raw x/y, signed deltas, the button lines), `MOUSE_ENABLE`, `MOUSE_DISABLE`, behind one dispatching call entry. Which pointer this machine has is the kernel's `mouseKind` byte, set by `mouse 1351` — the library reads the hardware and never consults it |
 | `screen.lib` | all commands except `sidrst`, `blink`, `keyrpt`, plus `clock`, `edit` | `kShareScreen` -- how a command attaches to the shell's screen -- plus `kTakeScreenOwnership`, `kViewScreen`, `kGetScrollRegion`, `kSetCursorColor`. Loaded for as long as a command runs |

@@ -3,7 +3,9 @@
 This is the complete GordonOS C reference for the C language subset, the standard C
 library available to a task, and every GordonOS kernel call, syscall, library call and
 runtime helper. The guide (building, structure, demos, limits, do/don't rules and complete
-programs) is [c.md](c.md).
+programs) is [c.md](c.md); measured speed/size comparisons and cc65 optimisation guidance
+are in `c-vs-assembly.md`. The compiler's own documentation is the
+[cc65 Users Guide](https://cc65.github.io/doc/cc65.html).
 
 The body covers the language subset and syntax, the build, calling conventions, the
 GordonOS API, complete programs and rules. The appendices are part of the reference:
@@ -79,6 +81,7 @@ Linux/macOS `export CC65_DIR=/path/to/cc65`) or `vs64.cc65InstallDir` in
 | `python tests/py65/c_task_load.py` | py65 runtime checks: relocation, `.tsk`, `cgets` input hook, `printf` stack depth |
 | `python tests/py65/c_charset.py` | charset table and keyboard/seed mapping |
 | `python tests/py65/c_libmask.py` | derived `libMask` of every C demo, and every library has a demo |
+| `python tests/py65/c_sprdem.py` | `csprdm1`/`csprdm2` vs `sprdemo`: identical sprite calls over 120 frames |
 | `python tests/py65/c_fp.py` | `cfp` against the real `fp.lib` through the `gos_fp_*` wrappers |
 | `python tests/py65/c_thread.py` | `cthread` spawns, joins and kills C thread children at two pool pages |
 | `python tests/py65/gfx_string.py` | `kGfxString` preserves `dataPtr` |
@@ -91,7 +94,7 @@ build stamp `build-reu.ps1` requires.
 
 ## The language subset
 
-The compiler is **cc65 V2.19** in its default `cc65` mode on the `none` target. That is
+The compiler is **cc65 V2.19** ([cc65 Users Guide](https://cc65.github.io/doc/cc65.html)) in its default `cc65` mode on the `none` target. That is
 C89 plus selected C99 features and cc65 extensions, with no floating-point types. The
 build uses `cl65 -t none -c` and links with `ld65`; source files are compiled on the host
 and only the finished task binary is seeded into the REU filesystem.
@@ -136,7 +139,7 @@ alias of `unsigned char` (`true`/`false`); it is a typedef, not a compiler keywo
 | `if` | yes | conditional statement |
 | `int` | yes | 16-bit signed integer (the default integer type) |
 | `long` | yes | 32-bit signed integer; `long int` is the same |
-| `register` | accepted | `register` variables are auto variables unless register variables are enabled (they are not enabled in the task build) |
+| `register` | accepted | puts the variable in the zero-page register bank (16 bytes; the task build compiles with `-Or --register-space 16`). Use it on the few hot locals; the bank is saved/restored by any called C function that itself uses register variables |
 | `return` | yes | return from a function; `main` returns an `int` |
 | `short` | yes | 16-bit signed integer (same size as `int`) |
 | `signed` | yes | modifier; `signed char` is -128..127 |
@@ -162,8 +165,10 @@ cc65 extensions used by the runtime and available to programs:
 - `__fastcall__` / `fastcall`: the rightmost argument is passed in `A` (8-bit) or `A/X`
   (16-bit) instead of on the stack. This is the default for non-variadic functions.
 - `__cdecl__` / `cdecl`: all arguments on the stack. Variadic functions always use this.
-- `asm` / `__asm__` inline assembly and `#pragma` directives (see the cc65 manual for the
-  full list; the task build does not enable cc65's optional register-variable mode).
+- `asm` / `__asm__` inline assembly and `#pragma` directives (see the
+  [cc65 Users Guide](https://cc65.github.io/doc/cc65.html) for the full list; the task
+  build already enables register variables and `-O -Oi -Os`, see
+  `c-vs-assembly.md`).
 - `--` is not an operator; C has `-` and `--` only as the decrement operator.
 
 ### Operators
@@ -199,6 +204,9 @@ Notes that matter on a 6502:
   and by the element size for typed pointers.
 - **Logical not is `!`**; `~` is bitwise complement. C source may contain `~`, but the C64
   screen font has no glyph for it, so do not put it in a printed string.
+- **Use `x ^ 0xFF`, not `(unsigned char)~x`, when complementing a byte in a 16-bit
+  expression** such as a fixed-point carry chain: cc65 V2.19's `~` lowers to `complax`
+  and leaves the promoted high byte set. `x ^ 0xFF` produces the byte-sized complement.
 - There is no `**` power operator; use `kMul16` / `kDiv16` or repeated multiplication.
 - `//` starts a comment in cc65's default mode; it is not integer division.
 
@@ -370,13 +378,25 @@ normally:
 - **Libraries are selected by the linker.** Calling any binding from a library puts that
   library's bit in the task header's derived `libMask`; the loader loads the library on
   demand (lazy) or at spawn (eager). Do not edit `libMask` by hand.
+- **Task modes**: a C task is single-instance by default. `"rerunnable": true` sets
+  `KF_RE_RUNNABLE`: a second `run` loads a fresh code copy, so globals, statics, BSS, the
+  instance stack and the ZP window are private to each instance (use it only when copies fit
+  the pool and the task owns no shared hardware resource; `csprdm1` and `csprdm2` are two).
+  `"notEvictable": true` sets `KF_NOT_EVICTABLE`, pinning the task in the pool. `KF_REENTRANT`
+  (shared code between instances) is **not supported for C**: C globals, statics and the
+  runtime's `argv`/stdio/error buffers live in the code image and would be shared;
+  `cc-build.py` refuses `"reentrant": true`, and `check-task-headers.py` refuses a C binary
+  carrying `KF_REENTRANT` (write a reentrant task in assembly). `.tsk` gets `KF_TAKES_ARGS`
+  automatically; `.com` does not. `KF_NEEDS_SCREEN` and `KF_MALLOC_RAM` are not exposed by
+  the C build.
 - **Zero-page window**: a C task declares `zpBase`/`zpLen` in `tools/tasks.json`; the
   window must cover every linked library's `zpReserved` fixed ZP range, and `cc-build.py`
   places cc65's `ZEROPAGE` segment in the lowest free run that avoids those ranges. The
-  usual window is `$02/$40` (64 bytes), which holds cc65's runtime and `printf` state;
-  `csid` uses `$02/$50` because `sid.lib` reserves `$02-$0A`, and `cfp` uses `$02/$C4`
-  because `fp.lib` reserves `$90-$C5`. The kernel preserves the declared window across
-  task switches.
+  usual window is `$02/$50` (80 bytes), which holds cc65's fixed runtime ZP, the 16-byte
+  register bank and `printf` state; `csid` uses `$02/$50` because `sid.lib` reserves
+  `$02-$0A`, and `cfp` uses `$02/$C4` because `fp.lib` reserves `$90-$C5`. The build
+  checks the full ZEROPAGE footprint (register bank included) against the window. The
+  kernel preserves the declared window across task switches.
 - **Two stacks**: the hardware stack is page 1 (247 bytes usable from `$F7`), shared with
   the kernel's IRQ/syscall frames; the C software stack is the task's instance buffer
   (`dataSize`, normally 128 bytes, declining from `dataPtr + dataSize`). The instance heap
@@ -963,8 +983,10 @@ surface, so two sprite tasks coexist; a hand-over also drops the collision latch
   multiplexer off; it is never refused, so it is safe in a cleanup path. The library is
   eager so its hook address remains valid; never release it while it is multiplexing.
 
-`cspr` and `csprm` are the complete C demos (`tests/py65/c_libmask.py` checks their derived
-library bits); see `lib-sprite.md` and `lib-sprmult.md` for the raster-split contract.
+`cspr`, `csprm`, `csprdm1` and `csprdm2` are the complete C demos (`tests/py65/c_libmask.py`
+checks their derived library bits, and `tests/py65/c_sprdem.py` compares `csprdm1` and
+`csprdm2` against `sprdemo` frame by frame); see `lib-sprite.md` and `lib-sprmult.md` for
+the raster-split contract.
 
 ### Mouse, joystick, SID, IPC and overlays
 
@@ -1224,7 +1246,7 @@ with `run`), and returns to the shell when `main` returns. Place its source at
 
 ```json
 { "name": "mycom", "source": "src/c/mycom.c", "origin": "$5000", "fsName": "mycom.com",
-  "kind": "com", "lang": "c", "dataSize": 128, "zpBase": "$02", "zpLen": "$40" }
+  "kind": "com", "lang": "c", "dataSize": 128, "zpBase": "$02", "zpLen": "$50" }
 ```
 
 ```c
@@ -1272,7 +1294,7 @@ user has read it. Place its source at `src/c/mytsk.c` and add this manifest entr
 
 ```json
 { "name": "mytsk", "source": "src/c/mytsk.c", "origin": "$5000", "fsName": "mytsk.tsk",
-  "kind": "tsk", "lang": "c", "dataSize": 128, "zpBase": "$02", "zpLen": "$40" }
+  "kind": "tsk", "lang": "c", "dataSize": 128, "zpBase": "$02", "zpLen": "$50" }
 ```
 
 ```c
@@ -1302,7 +1324,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-tasks.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-reu.ps1
 ```
 
-The runtime's `.tsk` startup calls `kAllocScreen(0, $0B, 0, 0, 0)` and `kSwitchView(slot)`,
+The runtime's `.tsk` startup calls `kAllocScreen(0, $0B, 0, 0, 0)`, `kDisableCursor()` and
+`kSwitchView(slot)`,
 and `KF_TAKES_ARGS` makes the loader copy the command line into the instance buffer before
 `main` runs. `GOS_COM` is not defined for a `.tsk`; the same source can therefore branch
 with `#ifdef GOS_COM` if it needs different behaviour for the two kinds.
@@ -1496,7 +1519,7 @@ summary table under [The language subset](#keywords) for a one-line index.
 |---|---|---|---|
 | `auto` | Declares a variable with automatic storage duration. It is the default storage class for a local variable, so `auto` is never required. | `auto int n;` inside a block is the same as `int n;`. | Locals live on the C **software stack** (the instance buffer, or the child's own 128-byte stack in a thread). They are recreated on every call and are not visible to other tasks. |
 | `extern` | Declares an object or function defined elsewhere; it allocates no storage and emits no definition. | `extern unsigned char gos_err;` or `extern int helper (int);` | Used for symbols from another `.c` file of the same task, or for runtime symbols such as `gos_err`. The definition must exist in one linked file or in the runtime/none.lib. |
-| `register` | Requests that a local be kept in a CPU register. | `register unsigned char i;` | **Ignored in the default task build** (`--register-vars` is off): the variable is an ordinary local on the software stack. Do not take its address expecting register behaviour. Register variables remain available only if a source turns them on with `#pragma register-vars(on)`; the GordonOS build does not enable that mode. |
+| `register` | Requests that a local be kept in a CPU register. | `register unsigned char i;` | **Enabled in the task build**: every C source is compiled with `-Or --register-space 16`, so up to 16 bytes of the function's hottest top-level locals live in the zero-page register bank (`src/clib/zeropage.s`). Declarations in interior blocks silently stay `auto`; a function using registers pays a save/restore prologue and epilogue. See `c-vs-assembly.md`. |
 | `static` | At file scope: gives the symbol internal linkage (not visible to other translation units). At block scope: gives the local static storage duration — it keeps its value between calls and is zeroed once at task startup. | `static unsigned char count;` at file scope; `static unsigned char calls;` inside a function. Also `static inline` for a local header helper. | Static storage is in the task image's BSS/DATA and is **shared by all thread children** of the task. It is not reentrant and is not per-instance; the task itself is single-instance. |
 | `typedef` | Creates an alias for an existing type; it declares no object and adds no runtime code. | `typedef unsigned char byte;` then `byte b;`; `typedef struct { unsigned x; unsigned char y; } point;` | Use `typedef` for the structures declared in `<gordonos_extra.h>` rather than re-declaring their layouts. |
 | `inline` | Function specifier asking the compiler to inline a function definition. | `static inline unsigned min (unsigned a, unsigned b) { return a < b ? a : b; }` | Accepted by cc65; the compiler may still emit an out-of-line copy, and an inline function must be defined before use in every translation unit that calls it. Keep inline helpers small. |
@@ -1569,7 +1592,7 @@ summary table under [The language subset](#keywords) for a one-line index.
 | binary constants `0b...` | Binary integer literals (C++14/GCC extension). | `unsigned char mask = 0b10101010;` | Accepted in the default cc65 mode; disabled by `--standard`. |
 | `\e` escape | ASCII escape character (0x1B) in a character/string literal. | `char esc = '\e';` | Accepted as a GCC extension; 0x1B has no C64 glyph and maps to `?` on screen. |
 | initialized `void` variables | Raw assembler-compatible data block: `void name = { ... };`. | `void table = { (char)1, (unsigned)0x2000 };` then `(const void *)&table` and `sizeof table`. | cc65 extension; useful for interfacing with assembly/data tables. It cannot be used as a value; take its address. |
-| `__attribute__` / pragmas | cc65 supports `#pragma` directives (optimization, charmap, section names, register variables, warnings, wrapped calls). | `#pragma optimize(push, on);` ... `#pragma optimize(pop);` | The task build does not enable register variables; do not use `#pragma register-vars` in task code. See the cc65 manual for the full pragma list. |
+| `__attribute__` / pragmas | cc65 supports `#pragma` directives (optimization, charmap, section names, register variables, warnings, wrapped calls). | `#pragma optimize(push, on);` ... `#pragma optimize(pop);` | Every task source is compiled with `-O -Oi -Os -Or --register-space 16`: `register` variables are enabled and the register bank is 16 bytes, so a `#pragma register-vars` is not needed. See the [cc65 Users Guide](https://cc65.github.io/doc/cc65.html) for the full pragma list. |
 
 ### A.6 Keyword usage quick examples
 
@@ -1855,6 +1878,6 @@ bit. `gfx.lib`, `sprite.lib`, `sprmult.lib`, `fp.lib` and `mouse.lib` are eager;
 are lazy and load on the first call to one of their entries. A task using `sid.lib` must
 declare `zpBase: "$02", zpLen: "$50"` (C ZP starts at `$0B`); a task using `fp.lib` must
 declare `$02/$C4`; every other library needs no `zpReserved` window beyond the usual
-`$02/$40`. The per-library details, including error codes, constants, examples and the
+`$02/$50`. The per-library details, including error codes, constants, examples and the
 assembly call rows, are in the sections linked above and in the individual `lib-*.md`
 guides.

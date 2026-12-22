@@ -27,12 +27,21 @@ in binary distributions. See `NOTICE` file for details.
 `ComputeSidPlayerC64Source` repository. Neither the original nor the
 disassembly carries an explicit license. See `NOTICE` for details.
 
-**The GPL-2.0 grant covers the original GordonOS code only.** The components
-above are excluded from it and carry their own, more restrictive terms, which
-the published binaries inherit: EhBASIC is **non-commercial use only**, and the
-Enhanced SID Player carries **no licence at all**. The canonical copy of the
-GPL-2.0 text is the repository-root `LICENSE`; see `NOTICE` for the full
-component-by-component terms.
+**cc65 C toolchain and runtime (V2.19)** — the C tasks are compiled with the
+host-side cc65 toolchain and link cc65's `none.lib` runtime library, so
+compiled C task binaries contain cc65 runtime code. cc65 is distributed under
+the zlib licence, which is permissive and GPL-2.0-compatible; the toolchain
+itself is a build prerequisite rather than part of the GordonOS source tree.
+See `NOTICE` for the licence text.
+
+**The GPL-2.0 grant covers the original GordonOS code only.** EhBASIC and the
+Enhanced SID Player above are excluded from it and carry their own, more
+restrictive terms, which the published binaries inherit: EhBASIC is
+**non-commercial use only**, and the Enhanced SID Player carries **no licence at
+all**. cc65's zlib licence is permissive and GPL-2.0-compatible and does not
+restrict the GPL grant. The canonical copy of the GPL-2.0 text is the
+repository-root `LICENSE`; see `NOTICE` for the full component-by-component
+terms.
 
 This program is distributed in the hope that it will be useful,
 but WITHOUT ANY WARRANTY; without even the implied warranty of

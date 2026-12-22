@@ -299,7 +299,7 @@ different startup behaviour:
 #ifdef GOS_COM
     /* shared screen: the shell's surface */
 #else
-    /* own screen: allocated in start.c */
+    /* own screen: allocated in start.s */
 #endif
 ```
 
@@ -467,9 +467,9 @@ gos_sys (SYS_SLEEP);
 
 | Declaration | Purpose |
 |---|---|
-| `unsigned char __fastcall__ gos_sys (unsigned char n);` | dispatch syscall `n`; returns the dispatcher's A byte |
-| `unsigned char __fastcall__ gos_to_screen (unsigned char c);` | ASCII to C64 screen code; unsupported characters become `?` (`$3F`) |
-| `unsigned char __fastcall__ gos_to_ascii (unsigned char sc);` | screen code to ASCII; returns `0` when the code has no ASCII equivalent |
+| `unsigned char __fastcall__ gos_sys (unsigned char n);` | dispatch syscall `n` through the shared `stdio.lib` entry `kCrtSys`; returns the dispatcher's A byte |
+| `unsigned char __fastcall__ gos_to_screen (unsigned char c);` | ASCII to C64 screen code through the shared `stdio.lib` entry `kCrtToScreen`; unsupported characters become `?` (`$3F`) |
+| `unsigned char __fastcall__ gos_to_ascii (unsigned char sc);` | screen code to ASCII through the shared `stdio.lib` entry `kCrtToAscii`; returns `0` when the code has no ASCII equivalent |
 | `unsigned char *gos_data (void);` | the task's instance buffer (`dataPtr`); not available in a thread child |
 | `void gos_args (void);` | rebuild `gos_argc`/`gos_argv` from the current command line (linked with `"args": true`) |
 | `extern unsigned char gos_err;` | detail code of the last failing FS/loader/library call (`0` after success) |
@@ -1300,7 +1300,7 @@ call `kFreeScreen()` from a `.com`: it does not own that screen.
 ### A `.tsk` program
 
 A `.tsk` is a full task with its own screen: it is started with `run <name>`, allocates its
-own surface in `start.c`, and `kWaitKey()` at the end keeps that screen visible until the
+own surface in `start.s`, and `kWaitKey()` at the end keeps that screen visible until the
 user has read it. Place its source at `src/c/mytsk.c` and add this manifest entry:
 
 ```json
@@ -1885,7 +1885,7 @@ and do not manipulate its `libMask` or `kArg` block by hand.
 | `screen.lib` | 11 / `$0800` | lazy | `kSetCursorColor`, `kGetScrollRegion`, `kViewScreen`, `kShareScreen`, `kTakeScreenOwnership` | — | [Screen and text](#screen-and-text) |
 | `sprmult.lib` | 12 / `$1000` | eager | `kSpriteVPos`, `kSpriteVLook`, `kSpriteVHide`, `kSpriteVUpdate`, `kSpriteVOff` | — | [Sprites](#sprites-spritelib-and-sprmultlib-both-eager) |
 | `overlay.lib` | 13 / `$2000` | lazy | `kOvInit`, `kOvChange` (and the generated `gos_ov_*` glue) | — | [Overlays](#mouse-joystick-sid-ipc-and-overlays) |
-| `stdio.lib` | 14 / `$4000` | lazy | `kCrtPrintf` (`printf`), `kCrtPuts` (`puts`), `kCrtMalloc` (`malloc`), `kCrtFree` (`free`) | the fixed `CRT_ZP` block | `lib-stdio.md` |
+| `stdio.lib` | 14 / `$4000` | lazy | `kCrtPrintf` (`printf`), `kCrtPuts` (`puts`), `kCrtMalloc` (`malloc`), `kCrtFree` (`free`), `kCrtToScreen` (`gos_to_screen`), `kCrtToAscii` (`gos_to_ascii`), `kCrtSys` (`gos_sys`), `kCrtScrCommon` (screen-name helper) | the fixed `CRT_ZP` block | `lib-stdio.md` |
 
 **Libraries and the C build:** all of a library's entries are reachable through the names
 above; `kStrcpy`, `kStrcmp`, `kByteToHex`, `kByteToDec`, `kGetTime`, `kSetTime`,

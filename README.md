@@ -54,7 +54,7 @@ program loaded.
 cc65 C on the host and compiled into the same relocatable task binary as an assembly task.
 Every kernel entry, library call and syscall is bound, including the REU filesystem,
 graphics, sprites, SID, IPC, mouse, joystick, overlays and `fp.lib`; the runtime supplies the
-I/O hooks, heap and a hand-written 6502 `printf`. <!-- BEGIN GENERATED:c.task_count_title -->Twenty<!-- END GENERATED:c.task_count_title --> C demos ship in the image
+I/O hooks, heap and a hand-written 6502 `printf`. <!-- BEGIN GENERATED:c.task_count_title -->27<!-- END GENERATED:c.task_count_title --> C tasks ship in the image
 (`hello`, `cgets`, `ctsk`, `cthread`, `csprdm1`, `csprdm2` and one per library) — see the [C guide](docs/c.md) and the
 [complete C reference](docs/c-reference.md).
 
@@ -217,7 +217,7 @@ Key features:
 - **C task development** - write a task in ordinary cc65 C on the
   host and compile it into the same relocatable task binary as an assembly task;
   every kernel entry, library call and syscall is bound. Host toolchain: cc65
-  V2.19 (no compiler on the C64). <!-- BEGIN GENERATED:c.task_count_title -->Twenty<!-- END GENERATED:c.task_count_title --> C demos ship (`hello`, `cgets`,
+  V2.19 (no compiler on the C64). <!-- BEGIN GENERATED:c.task_count_title -->27<!-- END GENERATED:c.task_count_title --> C tasks ship (`hello`, `cgets`,
   `ctsk`, `cthread`, `csprdm1`, `csprdm2` and one per library). See the [C guide](docs/c.md) and the
   [complete C reference](docs/c-reference.md)
 - REU-accelerated context switches - each task gets its own full 256-byte

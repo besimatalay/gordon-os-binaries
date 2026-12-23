@@ -608,10 +608,12 @@ into one member per `.export` chunk at build time (for `fp.s` the five shared he
 one chunk and each wrapper is its own); the remaining modules are archived whole. The task body includes the BSS zeros and the loader DMAs the
 whole body, so `crt0` has no `zerobss` pass.
 
-Across the <!-- BEGIN GENERATED:c.task_count -->20<!-- END GENERATED:c.task_count --> C tasks, the task binaries total
-<!-- BEGIN GENERATED:c.total_bytes -->37,128<!-- END GENERATED:c.total_bytes --> B
-(<!-- BEGIN GENERATED:c.code_bytes -->27,808<!-- END GENERATED:c.code_bytes --> B of code and
-<!-- BEGIN GENERATED:c.fixups -->2,080<!-- END GENERATED:c.fixups --> fixups).
+The C text utilities (`more`, `manual`, `hex`, `grep`, `wc`, `sum`) live under `src/c/` and are built as `.com` commands through the same C toolchain.
+
+Across the <!-- BEGIN GENERATED:c.task_count -->27<!-- END GENERATED:c.task_count --> C tasks, the task binaries total
+<!-- BEGIN GENERATED:c.total_bytes -->57,125<!-- END GENERATED:c.total_bytes --> B
+(<!-- BEGIN GENERATED:c.code_bytes -->44,001<!-- END GENERATED:c.code_bytes --> B of code and
+<!-- BEGIN GENERATED:c.fixups -->3,079<!-- END GENERATED:c.fixups --> fixups).
 
 ## The two stacks
 
@@ -935,6 +937,7 @@ speed and size, is in `c-vs-assembly.md`.
 | `tests/py65/c_runtime.py` | a self-checking probe covers `puts` and `printf` through the real shared `stdio.lib`, all four buffer formatters (`%n`, truncation, NULL/size validation and `errno`), `atoi`/`atol`, every `gos_fp_*` wrapper and `gos_fp_to_str` against the real `fp.lib` |
 | `tests/py65/c_overlay.py` | `covl` runs its compiled C overlays at two pool pages through `overlay.lib`, checks the stamps, fixups, busy/range refusals and the wrong-stamp init failure |
 | `tests/py65/c_fsres.py` | the filesystem shims whose result tail changed (plus `kReuLoad`/`kReuFindFile`) return 0/1 with `gos_err`, convert names to screen codes and copy read/dir/find outputs back, on both success and failure |
+| `tests/py65/textutils.py` | executes the C text utilities over a virtual REU filesystem and checks their output and paging |
 | `tests/py65/c_demos.py` | executes the remaining C demos (`ctime`, `cscreen`, `cfs`, `cvol`, `cgfx`, `csid`, `cipc`, `cmouse`, `cjoy`, `cspr`, `csprm`) against Python kernel traps, checking their output and kernel-call arguments |
 | `tests/py65/c_zp.py` | the fixed `CRT_ZP` block matches the manifest's allocated layout in `csid`, `cfp` and `hello`; every task's window covers the fixed claims; `sid.lib`'s and `fp.lib`'s ranges stay clear of C symbols; a no-printf sid task uses the same fixed block |
 | `tests/py65/c_thread.py` | `cthread` spawns, joins and kills its C thread children at two pool pages, with a separate slot and stack per child |

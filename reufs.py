@@ -116,11 +116,17 @@ E_FLAGS = 0
 E_NAME = 1
 E_OFFSET = 17
 E_SIZE = 20
+E_PARENT = 22
+E_RESERVED = 24
+H_VERSION = 0
 H_OFFSET = 17
 H_CAPACITY = 20
 F_DELETED = 0x80                 # flags bit 7: tombstone
 F_READONLY = 0x40                # flags bit 6: no delete/rename (the build's files; attrib +r)
 F_HIDDEN = 0x20                  # flags bit 5: dir and BASIC's DIR leave it out (attrib +h)
+F_DIR = 0x10                     # flags bit 4: directory entry
+FS_VERSION = 2
+FS_PATH_MAX = 31
 
 MAX_FILE = 0xFFFF
 
@@ -303,9 +309,11 @@ def default_image():
 
 # --- the image --------------------------------------------------------------
 class Entry:
-    __slots__ = ("slot", "name", "offset", "size", "deleted", "readonly", "hidden")
+    __slots__ = ("slot", "name", "offset", "size", "deleted", "readonly",
+                 "hidden", "parent", "is_dir")
 
-    def __init__(self, slot, name, offset, size, deleted, readonly=False, hidden=False):
+    def __init__(self, slot, name, offset, size, deleted, readonly=False,
+                 hidden=False, parent=0, is_dir=False):
         self.slot = slot
         self.name = name
         self.offset = offset
@@ -313,13 +321,16 @@ class Entry:
         self.deleted = deleted
         self.readonly = readonly
         self.hidden = hidden
+        self.parent = parent
+        self.is_dir = is_dir
 
     def __repr__(self):
-        return "Entry(%d, %r, %d, %d%s%s%s)" % (
+        return "Entry(%d, %r, %d, %d%s%s%s%s)" % (
             self.slot, self.name, self.offset, self.size,
             ", deleted" if self.deleted else "",
             ", read-only" if self.readonly else "",
-            ", hidden" if self.hidden else "")
+            ", hidden" if self.hidden else "",
+            ", dir" if self.is_dir else "")
 
 
 class ReuImage:
@@ -379,39 +390,147 @@ class ReuImage:
     def _slot_base(self, slot):
         return DIR_BASE + slot * ENTRY_SIZE
 
+    @property
+    def version(self):
+        return self.data[DIR_BASE + H_VERSION]
+
+    def _set_version(self):
+        if self.version != FS_VERSION:
+            self.data[DIR_BASE + H_VERSION] = FS_VERSION
+            self.dirty = True
+
     def raw_entry(self, slot):
         base = self._slot_base(slot)
         flags = self.data[base + E_FLAGS]
         raw = self.data[base + E_NAME:base + E_NAME + NAME_FIELD]
+        is_dir = bool(flags & F_DIR)
         deleted = bool(flags & F_DELETED) or not any(b not in (0, 0x20) for b in raw)
+        parent = self.data[base + E_PARENT] | (self.data[base + E_PARENT + 1] << 8)
         return Entry(slot, decode_name(raw), self._read24(base + E_OFFSET),
                      self.data[base + E_SIZE] | (self.data[base + E_SIZE + 1] << 8),
-                     deleted, bool(flags & F_READONLY), bool(flags & F_HIDDEN))
+                     deleted, bool(flags & F_READONLY), bool(flags & F_HIDDEN),
+                     parent, is_dir)
 
-    def entries(self, include_deleted=False):
-        """Every entry, in slot order. A slot is dead when bit 7 is set or the
-        name is blank (delete does both)."""
+    def entries(self, include_deleted=False, parent=None):
+        """Every entry, in slot order (optionally children of `parent`)."""
         out = []
         for slot in range(1, SLOT_COUNT):
             e = self.raw_entry(slot)
+            if parent is not None and (e.deleted or e.parent != parent):
+                continue
             if e.deleted and not include_deleted:
                 continue
-            if not e.deleted:
-                out.append(e)
-            elif include_deleted:
-                out.append(e)
+            out.append(e)
         return out
 
-    def find(self, name):
+    def children(self, parent=0):
+        return self.entries(parent=parent)
+
+    def _parts(self, path, cwd=0):
+        if not path:
+            raise FsError("empty path", 4)
+        absolute = path.startswith("/")
+        parts = [p for p in path.split("/") if p not in ("", ".")]
+        return (0 if absolute else cwd), parts
+
+    def resolve(self, path, cwd=0):
+        """Resolve a path to an Entry; root '/' resolves to None."""
+        cur, parts = self._parts(path, cwd)
+        if not parts:
+            if path.strip("/") == "":
+                return None
+            raise FsError("empty path: %s" % path, 4)
+        e = None
+        for i, part in enumerate(parts):
+            if part == "..":
+                if cur != 0:
+                    cur = self.raw_entry(cur).parent
+                continue
+            if part == ".":
+                continue
+            e = self._find_child(cur, part)
+            if e is None:
+                raise FsError("no such path in the image: %s" % path)
+            if i != len(parts) - 1:
+                if not e.is_dir:
+                    raise FsError("not a directory: %s" % part)
+                cur = e.slot
+        return e
+
+    def _find_child(self, parent, name):
+        for e in self.entries(parent=parent):
+            if e.name == name:
+                return e
+        return None
+
+    def _find_any_name(self, name):
         for e in self.entries():
             if e.name == name:
                 return e
         return None
 
+    # -- PATH environment file --------------------------------------------
+    def path_dirs(self):
+        """Directories listed in the root path.cfg environment file."""
+        e = self._find_child(0, "path.cfg")
+        if e is None or e.is_dir:
+            return []
+        text = self.get("path.cfg").decode("ascii", "replace")
+        out = []
+        for line in text.splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if line not in out:
+                out.append(line)
+        return out
+
+    def set_path_dirs(self, dirs):
+        """Write the root path.cfg, one directory per line."""
+        for d in dirs:
+            self._resolve_dir(d)
+        body = ("\n".join(dirs) + "\n") if dirs else "# path.cfg\n"
+        self.put("path.cfg", body.encode("ascii"), overwrite=True)
+        return body
+
+    def _resolve_dir(self, path, cwd=0):
+        if path in ("", "/"):
+            return 0
+        e = self.resolve(path, cwd)
+        if e is None:
+            return 0
+        if not e.is_dir:
+            raise FsError("not a directory: %s" % path)
+        return e.slot
+
+    def find(self, name):
+        if "/" in name:
+            return self.resolve(name)
+        return self._find_child(0, name)
+
+    def _entry_name(self, entry):
+        """Path from root for diagnostics/export."""
+        parts = []
+        e = entry
+        seen = set()
+        while e is not None and e.slot != 0:
+            if e.slot in seen:
+                raise FsError("directory cycle in image")
+            seen.add(e.slot)
+            parts.append(e.name)
+            if e.parent == 0:
+                break
+            e = self.raw_entry(e.parent)
+        return "/".join(reversed(parts))
+
     # -- data --------------------------------------------------------------
     def get(self, name):
         """The bytes of `name`."""
         e = self.find(name)
+        if e is None:
+            raise FsError("no such path in the image: %s" % name)
+        if e.is_dir:
+            raise FsError("cannot read a directory as a file: %s" % name)
         if e is None:
             raise FsError("no such file in the image: %s" % name)
         start = DATA_BASE + e.offset
@@ -443,7 +562,11 @@ class ReuImage:
         sets on the files an image is built with), and replacing a read-only
         entry needs `force`, the same refusal the machine's delete makes."""
         wanted = name
-        name = store_name(name)
+        parts = [p for p in name.split("/") if p not in ("", ".")]
+        if not parts:
+            raise FsError("empty path", 4)
+        parent = self._resolve_dir("/".join(parts[:-1])) if len(parts) > 1 else 0
+        name = store_name(parts[-1])
         if wanted and not name:
             raise FsError("'%s' keeps nothing a C64 keyboard can type" % wanted, 4)
         check_name(name)
@@ -453,10 +576,16 @@ class ReuImage:
         if len(blob) > MAX_FILE:
             raise FsError("%d bytes is over the 16-bit size field's %d"
                           % (len(blob), MAX_FILE))
-        existing = self.find(name)
+        existing = self._find_any_name(name)
+        if existing is not None and existing.parent != parent and not existing.is_dir:
+            raise FsError("'%s' already exists elsewhere in the image (slot %d); v1 requires unique basenames"
+                          % (name, existing.slot), 0)
+        existing = self._find_child(parent, name)
         if existing is not None and not overwrite:
             raise FsError("'%s' is already in the image (slot %d); delete "
                           "it first, or use overwrite" % (name, existing.slot), 0)
+        if existing is not None and existing.is_dir:
+            raise FsError("'%s' is a directory" % name, 0)
         if existing is not None and existing.readonly and not force:
             raise FsError("'%s' is read-only: the image was built with it, and "
                           "the machine refuses to delete or rename it. Pass "
@@ -467,7 +596,9 @@ class ReuImage:
         slot = None
         for s in range(1, SLOT_COUNT):
             base = self._slot_base(s)
-            if self.data[base + E_SIZE] == 0 and self.data[base + E_SIZE + 1] == 0:
+            flags = self.data[base + E_FLAGS]
+            size = self.data[base + E_SIZE] | (self.data[base + E_SIZE + 1] << 8)
+            if flags == 0 and size == 0:
                 slot = s
                 break
         if slot is None:
@@ -489,7 +620,8 @@ class ReuImage:
                           % (stop, len(self.data)))
 
         if existing is not None:
-            self.delete(name, force=True)   # nothing below this line can refuse
+            self.delete(existing.name if parent == 0 else
+                        (self._entry_name(existing)), force=True)
 
         self.data[start:stop] = blob
         base = self._slot_base(slot)
@@ -499,8 +631,11 @@ class ReuImage:
         self._write24(base + E_OFFSET, offset)
         self.data[base + E_SIZE] = len(blob) & 0xFF
         self.data[base + E_SIZE + 1] = (len(blob) >> 8) & 0xFF
-        self.data[base + E_SIZE + 2:base + ENTRY_SIZE] = b"\x00" * (
-            ENTRY_SIZE - E_SIZE - 2)
+        self.data[base + E_PARENT] = parent & 0xFF
+        self.data[base + E_PARENT + 1] = parent >> 8
+        self.data[base + E_RESERVED:base + ENTRY_SIZE] = b"\x00" * (
+            ENTRY_SIZE - E_RESERVED)
+        self._set_version()
         self.next_free = end
         return slot
 
@@ -514,6 +649,8 @@ class ReuImage:
         e = self.find(name)
         if e is None:
             raise FsError("no such file in the image: %s" % name)
+        if e.is_dir:
+            raise FsError("'%s' is a directory -- use rmdir" % name, 8)
         if e.readonly and not force:
             raise FsError("'%s' is read-only: the image was built with it, and "
                           "the machine refuses to delete or rename it. Pass "
@@ -523,6 +660,123 @@ class ReuImage:
         self.data[base + E_NAME:base + E_NAME + NAME_FIELD] = b"\x20" * NAME_FIELD
         self.dirty = True
         return e
+
+    # -- directories -------------------------------------------------------
+    def _split_new(self, path):
+        parts = [p for p in path.split("/") if p not in ("", ".")]
+        if not parts:
+            raise FsError("empty path", 4)
+        check_name(parts[-1])
+        parent = self._resolve_dir("/".join(parts[:-1])) if len(parts) > 1 else 0
+        return parent, parts[-1]
+
+    def mkdir (self, path, readonly=False, force=False):
+        parent, name = self._split_new(path)
+        other = self._find_any_name(name)
+        if other is not None and other.parent != parent:
+            raise FsError("'%s' already exists elsewhere in the image (slot %d); v1 requires unique basenames"
+                          % (name, other.slot), 0)
+        existing = self._find_child(parent, name)
+        if existing is not None:
+            if not existing.is_dir:
+                raise FsError("'%s' already exists as a file" % name, 0)
+            if not force:
+                raise FsError("'%s' already exists" % name, 0)
+        slot = None
+        for s in range(1, SLOT_COUNT):
+            base = self._slot_base(s)
+            if (self.data[base + E_FLAGS] == 0 and
+                    self.data[base + E_SIZE] == 0 and
+                    self.data[base + E_SIZE + 1] == 0):
+                slot = s
+                break
+        if slot is None:
+            raise FsError("the directory is full", 2)
+        if existing is not None and existing.is_dir:
+            slot = existing.slot
+            self.data[self._slot_base(slot) + E_FLAGS] = F_DIR
+        else:
+            base = self._slot_base(slot)
+            flags = F_DIR | (F_READONLY if readonly else 0)
+            self.data[base + E_FLAGS] = flags
+            self.data[base + E_NAME:base + E_NAME + NAME_FIELD] = (
+                encode_name(name).ljust(NAME_FIELD, b"\x20"))
+            self._write24(base + E_OFFSET, 0)
+            self.data[base + E_SIZE] = 0
+            self.data[base + E_SIZE + 1] = 0
+            self.data[base + E_PARENT] = parent & 0xFF
+            self.data[base + E_PARENT + 1] = parent >> 8
+            self.data[base + E_RESERVED:base + ENTRY_SIZE] = b"\x00" * (
+                ENTRY_SIZE - E_RESERVED)
+        self._set_version()
+        self.dirty = True
+        return slot
+
+    def rmdir(self, path, force=False):
+        e = self.find(path)
+        if e is None:
+            raise FsError("no such path in the image: %s" % path)
+        if not e.is_dir:
+            raise FsError("'%s' is not a directory" % path, 8)
+        children = self.entries(parent=e.slot)
+        if children and not force:
+            raise FsError("'%s' is not empty" % path, 0)
+        base = self._slot_base(e.slot)
+        self.data[base + E_FLAGS] = F_DELETED
+        self.data[base + E_NAME:base + E_NAME + NAME_FIELD] = b"\x20" * NAME_FIELD
+        self._write24(base + E_OFFSET, 0)
+        self.data[base + E_SIZE] = 0
+        self.data[base + E_SIZE + 1] = 0
+        self.data[base + E_PARENT] = 0
+        self.data[base + E_PARENT + 1] = 0
+        self.data[base + E_RESERVED:base + ENTRY_SIZE] = b"\x00" * (
+            ENTRY_SIZE - E_RESERVED)
+        self.dirty = True
+        return e
+
+    def validate(self):
+        """Return a list of format problems; empty when the tree is valid."""
+        bad = []
+        if self.version not in (0, FS_VERSION):
+            bad.append("unknown filesystem version %d" % self.version)
+        by_slot = {}
+        names = {}
+        for e in self.entries(include_deleted=False):
+            base = self._slot_base(e.slot)
+            flags = self.data[base + E_FLAGS]
+            if flags & ~(F_DELETED | F_READONLY | F_HIDDEN | F_DIR):
+                bad.append("slot %d: unknown flag bits %02X" % (e.slot, flags))
+            if any(self.data[base + E_RESERVED:base + ENTRY_SIZE]):
+                bad.append("slot %d: reserved bytes are not zero" % e.slot)
+            if e.is_dir and (e.offset or e.size):
+                bad.append("slot %d: directory has a data extent" % e.slot)
+            if e.name == "":
+                bad.append("slot %d: empty live name" % e.slot)
+            if e.parent != 0 and e.parent not in by_slot and e.parent >= e.slot:
+                pass
+            by_slot[e.slot] = e
+            names.setdefault((e.parent, e.name), []).append(e.slot)
+        for (parent, name), slots in names.items():
+            if len(slots) > 1:
+                bad.append("duplicate name %r under parent %d: slots %s"
+                           % (name, parent, slots))
+        for e in by_slot.values():
+            p = e.parent
+            if p == 0:
+                continue
+            if p not in by_slot:
+                bad.append("slot %d: parent %d is not a live directory" % (e.slot, p))
+            elif not by_slot[p].is_dir:
+                bad.append("slot %d: parent %d is not a directory" % (e.slot, p))
+            seen = set()
+            cur = e
+            while cur is not None and cur.parent != 0:
+                if cur.slot in seen:
+                    bad.append("slot %d: directory parent cycle" % e.slot)
+                    break
+                seen.add(cur.slot)
+                cur = by_slot.get(cur.parent)
+        return bad
 
     # -- deliberate damage, for testing `compact check` ---------------------
     def corrupt_offset(self, name, offset=0):
@@ -574,32 +828,46 @@ class ReuImage:
 
     # -- bulk --------------------------------------------------------------
     def export_to(self, directory, overwrite=False):
-        """Write every live file into `directory`. Returns [(name, bytes)]."""
+        """Write every live file and directory tree into `directory`."""
         os.makedirs(directory, exist_ok=True)
         done = []
-        for e in self.entries():
-            target = os.path.join(directory, e.name)
-            if os.path.exists(target) and not overwrite:
-                raise FsError("%s already exists -- pass overwrite to replace it"
-                              % target)
-            with open(target, "wb") as fh:
-                fh.write(self.get(e.name))
-            done.append((e.name, e.size))
+
+        def walk(parent, host_dir, prefix):
+            for e in sorted(self.entries(parent=parent), key=lambda x: x.name.lower()):
+                target = os.path.join(host_dir, e.name)
+                rel = e.name if not prefix else prefix + "/" + e.name
+                if e.is_dir:
+                    os.makedirs(target, exist_ok=True)
+                    walk(e.slot, target, rel)
+                else:
+                    if os.path.exists(target) and not overwrite:
+                        raise FsError("%s already exists -- pass overwrite to replace it" % target)
+                    with open(target, "wb") as fh:
+                        fh.write(self.get(rel))
+                    done.append((rel, e.size))
+        walk(0, directory, "")
         return done
 
     def import_from(self, directory, overwrite=False, force=False):
-        """Add every regular file in `directory` (no recursion: the filesystem
-        has no directories either). Returns [(HOST NAME, NAME AS STORED, bytes)]
-        -- the two names differ when a character was dropped or the name cut."""
+        """Recursively add files and directories from `directory`."""
         done = []
-        for name in sorted(os.listdir(directory)):
-            path = os.path.join(directory, name)
-            if not os.path.isfile(path):
-                continue
-            with open(path, "rb") as fh:
-                blob = fh.read()
-            self.put(name, blob, overwrite=overwrite, force=force)
-            done.append((name, store_name(name), len(blob)))
+
+        def walk(host_dir, prefix):
+            for name in sorted(os.listdir(host_dir)):
+                path = os.path.join(host_dir, name)
+                rel = name if not prefix else prefix + "/" + name
+                if os.path.isdir(path):
+                    try:
+                        self.mkdir(rel, force=True)
+                    except FsError:
+                        pass
+                    walk(path, rel)
+                elif os.path.isfile(path):
+                    with open(path, "rb") as fh:
+                        blob = fh.read()
+                    self.put(rel, blob, overwrite=overwrite, force=force)
+                    done.append((name, store_name(name), len(blob)))
+        walk(directory, "")
         return done
 
 
@@ -775,6 +1043,44 @@ def _selftest():
             lambda: scratch.put("~|`", b"x"), 4)
     os.unlink(under_path)
 
+    # directories, parent fields and the path.cfg environment file
+    dir_path = os.path.join(tempfile.gettempdir(), "reufs-selftest-dir.bin")
+    db = bytearray(DATA_BASE + 4096)
+    db[DIR_BASE + 1] = SIGNATURE
+    db[DIR_BASE + H_CAPACITY + 1] = 0x10
+    with open(dir_path, "wb") as fh:
+        fh.write(db)
+    dfs = ReuImage(dir_path)
+    mslot = dfs.mkdir("music")
+    ok("mkdir creates a DIR entry with parent 0",
+       dfs.raw_entry(mslot).is_dir and dfs.raw_entry(mslot).parent == 0)
+    ok("put accepts a path",
+       dfs.put("music/song.mus", b"SONG") == 2)
+    ok("path resolution finds the nested file",
+       dfs.resolve("/music/song.mus").name == "song.mus")
+    ok("file lookup returns its bytes",
+       dfs.get("music/song.mus") == b"SONG")
+    ok("legacy flat lookup still works by basename",
+       dfs._find_any_name("song.mus").name == "song.mus")
+    dfs.mkdir("pics")
+    ok("path.cfg stores and returns ordered directories",
+       dfs.set_path_dirs(["/music", "/pics"]) and dfs.path_dirs() == ["/music", "/pics"])
+    ok("path.cfg entries resolve to directories",
+       [dfs.resolve(d).is_dir for d in dfs.path_dirs()] == [True, True])
+    refuses("rmdir refuses a non-empty directory", lambda: dfs.rmdir("music"), 0)
+    dfs.mkdir("empty")
+    ok("rmdir removes an empty directory", dfs.rmdir("empty").name == "empty")
+    refuses("v1 refuses duplicate basenames in other folders",
+            lambda: dfs.mkdir("pics/music"), 0)
+    ok("validate accepts the directory tree", dfs.validate() == [])
+    refuses("delete refuses a directory", lambda: dfs.delete("music"), 8)
+    dfs.save()
+    reloaded = ReuImage(dir_path)
+    ok("directory tree survives save/reload",
+       reloaded.resolve("/music/song.mus").name == "song.mus"
+       and reloaded.path_dirs() == ["/music", "/pics"])
+    os.unlink(dir_path)
+
     # read-only entries: flags bit 6. `put(readonly=True)` sets it, delete and
     # replace refuse with the kernel's code and leave the entry alone, and
     # `force` is the host's way past -- the machine's way is `format`.
@@ -850,7 +1156,8 @@ def main(argv=None):
                          "replacement/deletion of a read-only entry")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    sub.add_parser("ls", help="list the filesystem")
+    p = sub.add_parser("ls", help="list the filesystem or a directory")
+    p.add_argument("path", nargs="?", default="/")
     p = sub.add_parser("get", help="write one file out of the image")
     p.add_argument("name")
     p.add_argument("out")
@@ -865,6 +1172,13 @@ def main(argv=None):
                         "image is built with)")
     p = sub.add_parser("rm", help="delete one file")
     p.add_argument("name")
+    p = sub.add_parser("mkdir", help="create a directory")
+    p.add_argument("path")
+    p.add_argument("--readonly", action="store_true")
+    p = sub.add_parser("rmdir", help="remove an empty directory")
+    p.add_argument("path")
+    p = sub.add_parser("path", help="show or replace path.cfg directory list")
+    p.add_argument("dirs", nargs="*")
     p = sub.add_parser("export", help="write every file into a directory")
     p.add_argument("dir")
     p = sub.add_parser("import", help="add every file in a directory")
@@ -878,10 +1192,12 @@ def main(argv=None):
     fs = ReuImage(args.image)
     try:
         if args.cmd == "ls":
-            entries = fs.entries()
+            slot = fs._resolve_dir(args.path)
+            entries = fs.entries(parent=slot)
             for e in sorted(entries, key=lambda x: x.name.lower()):
+                kind = "<DIR>" if e.is_dir else _fmt(e.size)
                 print("%-14s %8s  offset %d%s%s"
-                      % (e.name, _fmt(e.size), e.offset,
+                      % (e.name, kind, e.offset,
                          "  read-only" if e.readonly else "",
                          "  hidden" if e.hidden else ""))
             print("%d file(s), %s used of %s, %s free"
@@ -911,6 +1227,20 @@ def main(argv=None):
             fs.save(force=args.force)
             print("deleted %s (slot %d; the space returns with `compact`)"
                   % (e.name, e.slot))
+        elif args.cmd == "mkdir":
+            slot = fs.mkdir(args.path, readonly=args.readonly)
+            fs.save(force=args.force)
+            print("made directory %s (slot %d)" % (args.path, slot))
+        elif args.cmd == "rmdir":
+            e = fs.rmdir(args.path)
+            fs.save(force=args.force)
+            print("removed directory %s (slot %d)" % (args.path, e.slot))
+        elif args.cmd == "path":
+            if args.dirs:
+                fs.set_path_dirs(args.dirs)
+                fs.save(force=args.force)
+            for d in fs.path_dirs():
+                print(d)
         elif args.cmd == "export":
             done = fs.export_to(args.dir, overwrite=True)
             print("exported %d file(s) to %s" % (len(done), args.dir))

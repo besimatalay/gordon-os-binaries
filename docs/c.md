@@ -1,9 +1,5 @@
 # Writing C for GordonOS
 
-> **Experimental feature.** The C toolchain is still in active development. It is subject to
-> fixes, improvements and optimisations in the near future and has not been tested
-> exhaustively. It does support every library and kernel call that GordonOS offers.
-
 A C task is an ordinary GordonOS task: the same 256-byte header, the same code body at file
 offset 256, the same high-byte fixup table, the same loader, ABI and syscalls. What is new is
 where the code is compiled: **cc65 on the PC** (`cl65`/`ca65`/`ld65`), exactly as KickAssembler
@@ -577,13 +573,13 @@ worker and kills it. The `gos_thread_*` declarations live in `<gos.h>`.
 | `puts.s` | `puts`: ASCII through `gos_to_screen` + `kPrintChar`, `\n` through `kNewline`; the shared `kCrtPuts` entry | in `stdio.lib` (lib 14) |
 | `gossys.s` | `gos_sys` wrapper around the kernel syscall dispatcher; the shared `kCrtSys` entry | in `stdio.lib` (lib 14) |
 | `conv_common.s` | shared screen-code name conversion loop behind `_gos_scr1`/`_gos_scr2`; the shared `kCrtScrCommon` entry | in `stdio.lib` (lib 14) |
-| `stdio.lib` | lib 14, lazy: `printf.s`, `puts.s`, `heap.s`, `charset.s`, `gossys.s`, `conv_common.s` and the fixed `CRT_ZP` runtime — built by `cc-build.py` from the `stdio` manifest entry | 1,530 B shared (6 pool pages) |
+| `stdio.lib` | lib 14, lazy: `printf.s`, `puts.s`, `heap.s`, `charset.s`, `gossys.s`, `conv_common.s` and the fixed `CRT_ZP` runtime — built by `cc-build.py` from the `stdio` manifest entry | <!-- BEGIN GENERATED:stdio.summary_shared -->1,530 B shared (6 pool pages)<!-- END GENERATED:stdio.summary_shared --> |
 | `atoi.s` | `atoi` and `atol`: one 32-bit wrapping decimal parser | 203 B code; linked when called |
 | `fp.s` | `gos_fp_*` over `kFpCall` (five-byte `gos_float`), shared helpers in one member and each wrapper in its own | 232 B helpers plus the wrappers called; linked by `cfp` |
 | `fpstr.s` | `gos_fp_to_str` decimal formatter | 415 B code + 8 B table + 24 B BSS + 2 B ZP |
 | `errno.c` | portable bridge to cc65's `_directerrno` for the buffer formatter error paths | 13 B code; linked with `sprintf.s` |
 | `gos.s` | **generated** from `gos.spec`: the absolute aliases | 0 B for the aliases |
-| `libc.s` | **generated** from `libc.spec`: absolute C-name aliases for the shared runtime entries (`_printf`, `_puts`, `_malloc`, `_free`) | 0 B for the aliases |
+| `libc.s` | **generated** from `libc.spec`: absolute C-name aliases for all shared runtime entries (`_printf`, `_puts`, `_malloc`, `_free`, `_gos_to_screen`, `_gos_to_ascii`, `_gos_sys`, `_gos_scr_common`) | 0 B for the aliases |
 | `libc.spec` | the C-name binding table (`_printf` -> `kCrtPrintf` and the other shared runtime entries) | — |
 | `shims.s` | every shim (split into one object per row, so the archive pulls only what is called) | 4-101 B each |
 | `thread.s` | `gos_thread_spawn` / `gos_thread_join` / `gos_thread_kill`, four entry trampolines and four 128-byte C thread stacks | — (not linked in `hello`; linked when a thread helper is called) |
@@ -611,6 +607,11 @@ for what it reaches; `libc.s` provides the absolute symbols that route the share
 into one member per `.export` chunk at build time (for `fp.s` the five shared helpers are
 one chunk and each wrapper is its own); the remaining modules are archived whole. The task body includes the BSS zeros and the loader DMAs the
 whole body, so `crt0` has no `zerobss` pass.
+
+Across the <!-- BEGIN GENERATED:c.task_count -->20<!-- END GENERATED:c.task_count --> C tasks, the task binaries total
+<!-- BEGIN GENERATED:c.total_bytes -->37,128<!-- END GENERATED:c.total_bytes --> B
+(<!-- BEGIN GENERATED:c.code_bytes -->27,808<!-- END GENERATED:c.code_bytes --> B of code and
+<!-- BEGIN GENERATED:c.fixups -->2,080<!-- END GENERATED:c.fixups --> fixups).
 
 ## The two stacks
 
@@ -664,10 +665,10 @@ a synthetic conflicting claim, overlap refusal and length-only allocation.
 
 A C program can call everything an assembly task can: the `$E000` jump table, the pinned
 stubs that are not table entries (`kSprite*`, `kSpriteV*`, `kOv*`, `kSid*`, `kIpc*`,
-`kLibHold`, `kJoyCall`, `kMouseCall`), the 64 library call rows and the 12 syscalls.
+`kLibHold`, `kJoyCall`, `kMouseCall`), the <!-- BEGIN GENERATED:lib.call_entries -->64<!-- END GENERATED:lib.call_entries --> library call rows and the 12 syscalls.
 
-**`src/clib/gos.spec` has a row for every one of the 122 kernel entries and 12 syscalls:
-26 `alias`, 88 `shim`, 8 `unbound` (`kCrtPrintf`, `kCrtPuts`, `kCrtMalloc`, `kCrtFree`,
+**`src/clib/gos.spec` has a row for every one of the <!-- BEGIN GENERATED:gos.entries -->122<!-- END GENERATED:gos.entries --> kernel entries and 12 syscalls:
+<!-- BEGIN GENERATED:gos.alias -->26<!-- END GENERATED:gos.alias --> `alias`, <!-- BEGIN GENERATED:gos.shim -->88<!-- END GENERATED:gos.shim --> `shim`, <!-- BEGIN GENERATED:gos.unbound -->8<!-- END GENERATED:gos.unbound --> `unbound` (`kCrtPrintf`, `kCrtPuts`, `kCrtMalloc`, `kCrtFree`,
 `kCrtToScreen`, `kCrtToAscii`, `kCrtSys`, `kCrtScrCommon`, bound to `printf`, `puts`,
 `malloc`, `free`, `gos_to_screen`, `gos_to_ascii`, `gos_sys` and `_gos_scr_common` by
 `src/clib/libc.spec`).** An `alias` is an absolute symbol (`.export _kPrintChar :=
@@ -922,7 +923,7 @@ speed and size, is in `c-vs-assembly.md`.
 
 | Gate | What it proves |
 |---|---|
-| `python tools/gen-clib.py -Check` (in `gates.yml` and `build-kernel.ps1`) | the binding table covers 122 kernel entries, 12 syscalls and every library row; the generated header, `gos.s` and `libc.s` match the specs |
+| `python tools/gen-clib.py -Check` (in `gates.yml` and `build-kernel.ps1`) | the binding table covers <!-- BEGIN GENERATED:gos.entries -->122<!-- END GENERATED:gos.entries --> kernel entries, 12 syscalls and every library row; the generated header, `gos.s` and `libc.s` match the specs |
 | `python tools/cc-build.py --selftest` (`gates.yml`) | the fixup derivation accepts a valid body and refuses a byte that is not position-independent |
 | `tools/check-task-headers.py` (build) | the C-built header is well-formed (magic, size identity, trailer offsets, fixups in range and increasing, `$FFFF`, `TASK_ABI` at 255, origin aligned) |
 | `tools/check-pool-budget.ps1` (build) | the mask from the header plus the task's live lazy libraries fits the pool |

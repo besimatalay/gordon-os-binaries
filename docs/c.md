@@ -610,10 +610,10 @@ whole body, so `crt0` has no `zerobss` pass.
 
 The C text utilities (`more`, `manual`, `hex`, `grep`, `wc`, `sum`) live under `src/c/` and are built as `.com` commands through the same C toolchain.
 
-Across the <!-- BEGIN GENERATED:c.task_count -->27<!-- END GENERATED:c.task_count --> C tasks, the task binaries total
-<!-- BEGIN GENERATED:c.total_bytes -->57,125<!-- END GENERATED:c.total_bytes --> B
-(<!-- BEGIN GENERATED:c.code_bytes -->44,001<!-- END GENERATED:c.code_bytes --> B of code and
-<!-- BEGIN GENERATED:c.fixups -->3,079<!-- END GENERATED:c.fixups --> fixups).
+Across the <!-- BEGIN GENERATED:c.task_count -->28<!-- END GENERATED:c.task_count --> C tasks, the task binaries total
+<!-- BEGIN GENERATED:c.total_bytes -->65,062<!-- END GENERATED:c.total_bytes --> B
+(<!-- BEGIN GENERATED:c.code_bytes -->50,768<!-- END GENERATED:c.code_bytes --> B of code and
+<!-- BEGIN GENERATED:c.fixups -->3,535<!-- END GENERATED:c.fixups --> fixups).
 
 ## The two stacks
 
@@ -667,10 +667,10 @@ a synthetic conflicting claim, overlap refusal and length-only allocation.
 
 A C program can call everything an assembly task can: the `$E000` jump table, the pinned
 stubs that are not table entries (`kSprite*`, `kSpriteV*`, `kOv*`, `kSid*`, `kIpc*`,
-`kLibHold`, `kJoyCall`, `kMouseCall`), the <!-- BEGIN GENERATED:lib.call_entries -->64<!-- END GENERATED:lib.call_entries --> library call rows and the 12 syscalls.
+`kLibHold`, `kJoyCall`, `kMouseCall`), the <!-- BEGIN GENERATED:lib.call_entries -->73<!-- END GENERATED:lib.call_entries --> library call rows and the 12 syscalls.
 
-**`src/clib/gos.spec` has a row for every one of the <!-- BEGIN GENERATED:gos.entries -->122<!-- END GENERATED:gos.entries --> kernel entries and 12 syscalls:
-<!-- BEGIN GENERATED:gos.alias -->26<!-- END GENERATED:gos.alias --> `alias`, <!-- BEGIN GENERATED:gos.shim -->88<!-- END GENERATED:gos.shim --> `shim`, <!-- BEGIN GENERATED:gos.unbound -->8<!-- END GENERATED:gos.unbound --> `unbound` (`kCrtPrintf`, `kCrtPuts`, `kCrtMalloc`, `kCrtFree`,
+**`src/clib/gos.spec` has a row for every one of the <!-- BEGIN GENERATED:gos.entries -->131<!-- END GENERATED:gos.entries --> kernel entries and 12 syscalls:
+<!-- BEGIN GENERATED:gos.alias -->26<!-- END GENERATED:gos.alias --> `alias`, <!-- BEGIN GENERATED:gos.shim -->97<!-- END GENERATED:gos.shim --> `shim`, <!-- BEGIN GENERATED:gos.unbound -->8<!-- END GENERATED:gos.unbound --> `unbound` (`kCrtPrintf`, `kCrtPuts`, `kCrtMalloc`, `kCrtFree`,
 `kCrtToScreen`, `kCrtToAscii`, `kCrtSys`, `kCrtScrCommon`, bound to `printf`, `puts`,
 `malloc`, `free`, `gos_to_screen`, `gos_to_ascii`, `gos_sys` and `_gos_scr_common` by
 `src/clib/libc.spec`).** An `alias` is an absolute symbol (`.export _kPrintChar :=
@@ -925,7 +925,7 @@ speed and size, is in `c-vs-assembly.md`.
 
 | Gate | What it proves |
 |---|---|
-| `python tools/gen-clib.py -Check` (in `gates.yml` and `build-kernel.ps1`) | the binding table covers <!-- BEGIN GENERATED:gos.entries -->122<!-- END GENERATED:gos.entries --> kernel entries, 12 syscalls and every library row; the generated header, `gos.s` and `libc.s` match the specs |
+| `python tools/gen-clib.py -Check` (in `gates.yml` and `build-kernel.ps1`) | the binding table covers <!-- BEGIN GENERATED:gos.entries -->131<!-- END GENERATED:gos.entries --> kernel entries, 12 syscalls and every library row; the generated header, `gos.s` and `libc.s` match the specs |
 | `python tools/cc-build.py --selftest` (`gates.yml`) | the fixup derivation accepts a valid body and refuses a byte that is not position-independent |
 | `tools/check-task-headers.py` (build) | the C-built header is well-formed (magic, size identity, trailer offsets, fixups in range and increasing, `$FFFF`, `TASK_ABI` at 255, origin aligned) |
 | `tools/check-pool-budget.ps1` (build) | the mask from the header plus the task's live lazy libraries fits the pool |

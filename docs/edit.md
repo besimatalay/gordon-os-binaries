@@ -12,7 +12,7 @@
 | **Libraries** | `fsread.lib` + `fswrite.lib` (the REU FS holds the files and the editor's working files) |
 | **Document** | up to **4,096 lines × 40 columns** and a **65,535-byte** saved file, CR+NUL line endings, filenames of 1-11 characters |
 | **Undo** | STOP+U / STOP+R: every change can be undone and redone, a run of typing or a paste as one step |
-| **Footprint** | 50 code + `fsread.lib` 2 + `fswrite.lib` 8 + `string.lib` 5 + `screen.lib` 1 (all four lazy) + a 9-page store block = **75 of the pool's 115 pages**, margin 40 |
+| **Footprint** | 51 code + `fsread.lib` 2 + `fswrite.lib` 8 + `string.lib` 5 + `screen.lib` 1 (all four lazy) + a 9-page store block = **76 of the pool's 115 pages**, margin 39 |
 | **Source** | `src/tasks/dynamic/edit.inc`, wrapped by `edit.asm`, with `edit-store.inc` |
 
 ![the editor with a document open](img/edit.png)
@@ -214,8 +214,10 @@ with direct REU transfers, each split at the 64 KB bank boundary.
 
 **Limits.** A document stops growing at **4,096 lines** or when the file it would save to
 passes **65,535 bytes** (the filesystem's largest file); a key, a RETURN or a paste that
-would go past either is refused, as a full document was before. When the filesystem has no
-room for the next record file, the line is refused the same way. At *startup* the editor
+would go past either is refused, as a full document was before. A character typed into a
+full line pushes the line's last character down to the next line with room; when every
+line below is full and no new line fits, the key is refused and the cursor stays. When the
+filesystem has no room for the next record file, the line is refused the same way. At *startup* the editor
 needs its block and the index file; if either is refused it reports `no space`, waits for
 a key and exits — which hands the display over and releases the surface. The two history
 files are made at startup too, but a filesystem with no room for them only costs the undo:
@@ -296,6 +298,40 @@ cursor** and restores it when editing resumes — otherwise the kernel would bli
 cursor in the middle of a prompt. Any task that reuses its screen for modal UI should
 follow the same rule.
 
+### Directories and saving
+
+`run edit <file>` takes a bare filename of 1-11 characters (no `/`; the name is
+cut at the first space or 11 characters). Loading uses `kReuOpen`, the resident
+flat unique-name lookup: it returns the first live non-directory entry matching
+the name in directory slot order and does not consult the cwd or `path.cfg`.
+The v1 filesystem refuses duplicate basenames globally, so normally there is
+exactly one match; in a hand-built image with duplicates, the first slot match
+is the one loaded.
+
+Where a save goes depends on the path chosen:
+
+- **In place** (`STOP+S` or `STOP+X` when the new image is no larger than the
+  file's current size) writes through the existing record, so the file stays in
+  the same folder, slot and offset.
+- **Growing save** (the image is larger than the old file) creates a temporary
+  `ed<slot>n` in the **task cwd** (`taskCwdLo/Hi`, the shell's cwd when `edit`
+  was started; it patches the new entry's parent to that directory), renames the
+  old entry to a backup in its own folder, renames the temporary into the
+  document name (keeping the temporary's cwd parent), and deletes the backup. Run
+  `edit` from the same folder as the document and the file stays there; run it
+  from another folder (including root) and the grown file lands in that task cwd
+  instead.
+- **Write-as (`STOP+W`)** checks that the new name is free and creates it in the
+  task cwd; the original file stays where it is, so the two names hold separate
+  copies.
+- **Saving an empty document** deletes the bound file wherever it lives.
+
+**Tip:** `cd` to the folder holding the file before `run edit <file>` so a
+growing save or write-as lands back in the same folder instead of the folder the
+shell was in when `edit` started. (BASIC's `/basic` rule is separate — see
+[gordonbasic.md](gordonbasic.md).) The editor's hidden working files stay at
+the filesystem root whatever the cwd.
+
 ### Loading
 
 `kReuOpen` gives the record, then the file is streamed in through a **128-byte window**
@@ -327,12 +363,16 @@ there to prevent you doing by accident).
   two `run edit` invocations are two independent editors with their own documents,
   cursors and clipboards.
 - **No search, no filename completion, no directory listing** — the name is a filesystem
-  name of 1-11 characters, and `dir` at the shell is how you list them.
+  name of 1-11 characters, and `dir` at the shell is how you list them. Browsing and
+  creating in folders is done from the shell (`cd`, `dir`, `rename`, etc.); `edit`
+  itself takes a bare name. Note the save destination rules under **Directories and
+  saving**: a growing save or write-as lands in the task cwd, so start `edit` from the
+  file's folder to keep it there.
 - Pinned against eviction, which is what keeps unsaved work safe but also what can make a
   later load report `? no space in pool`.
 - **A copy can be refused only by the filesystem.** The clipboard is a working file sized
   to the largest copy so far, so a copy reports `no space` only when the filesystem cannot
-  give it room — the copy fails, the document is untouched. A selection cannot grow past
+  give it room — the copy fails, the document is untouched and the clipboard is empty. A selection cannot grow past
   65,535 bytes, the clipboard's limit: the cursor stops.
 - **A paste that does not fit is refused whole** with `too big`. Only when the undo history
   cannot take back a paste that failed partway does part of it stay (`truncated`).

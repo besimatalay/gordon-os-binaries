@@ -18,7 +18,7 @@ import argparse
 import os
 import sys
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import reufs                                    # noqa: E402  (after sys.path)
@@ -38,6 +38,7 @@ class App:
         self.fs = None
         self.image_path = image_path
         self.host_dir = os.getcwd()
+        self.fs_dir = 0                    # current image directory slot (0 = root)
         self.vice = []
 
         root.title("GordonOS REU filesystem")
@@ -97,6 +98,8 @@ class App:
         self.del_btn = ttk.Button(mid, text="Delete in image", width=18,
                                   command=self.delete)
         self.del_btn.pack(pady=4)
+        ttk.Button(mid, text="New folder", width=18,
+                   command=self.new_folder).pack(pady=4)
         ttk.Separator(mid, orient="horizontal").pack(fill="x", pady=10)
         self.exp_btn = ttk.Button(mid, text="Export all...", width=18,
                                   command=self.export_all)
@@ -114,13 +117,16 @@ class App:
         body.add(right, weight=1)
         head2 = ttk.Frame(right)
         head2.pack(fill="x")
-        ttk.Label(head2, text="REU filesystem",
-                  font=("TkDefaultFont", 9, "bold")).pack(side="left")
+        self.fs_title = ttk.Label(head2, text="REU filesystem  /",
+                                  font=("TkDefaultFont", 9, "bold"))
+        self.fs_title.pack(side="left")
+        ttk.Button(head2, text="Up", width=4,
+                   command=self.fs_up).pack(side="right")
         self.info = ttk.Label(head2, text="", anchor="e", foreground="#444")
-        self.info.pack(side="right")
+        self.info.pack(side="right", padx=(0, 6))
         self.fs_tree = self._tree(right, ("name", "size", "offset"),
                                   ("Name", "Size", "Offset"), (300, 90, 90))
-        self.fs_tree.bind("<Double-1>", lambda _e: self.get())
+        self.fs_tree.bind("<Double-1>", self.fs_double)
 
         # --- log ----------------------------------------------------------
         logf = ttk.Frame(self.root, padding=(8, 0, 8, 8))
@@ -184,6 +190,7 @@ class App:
         path = path or self.image_var.get() or self.image_path
         self.image_path = path
         self.image_var.set(path)
+        self.fs_dir = 0
         self.banner()
         try:
             self.fs = reufs.ReuImage(path)
@@ -212,21 +219,80 @@ class App:
         self.refresh_fs()
         self.refresh_host()
 
+    def fs_cur_path(self):
+        """The current image directory as a rooted path."""
+        if not self.fs or self.fs_dir == 0:
+            return "/"
+        try:
+            return "/" + self.fs._entry_name(self.fs.raw_entry(self.fs_dir))
+        except reufs.FsError:
+            return "/"
+
+    def fs_prefix(self):
+        path = self.fs_cur_path()
+        return "" if path == "/" else path.strip("/") + "/"
+
     def refresh_fs(self):
         tree = self.fs_tree
         tree.delete(*tree.get_children())
         if not self.fs:
             self.info.configure(text="")
+            self.fs_title.configure(text="REU filesystem")
             return
-        entries = sorted(self.fs.entries(), key=lambda e: e.name.lower())
+        if self.fs_dir != 0:
+            try:
+                e = self.fs.raw_entry(self.fs_dir)
+                if e.deleted or not e.is_dir:
+                    self.fs_dir = 0
+            except Exception:
+                self.fs_dir = 0
+        entries = sorted(self.fs.entries(parent=self.fs_dir),
+                         key=lambda e: (not e.is_dir, e.name.lower()))
         for e in entries:
+            name = e.name + ("/" if e.is_dir else "") + (" *" if e.readonly else "")
             tree.insert("", "end", iid=str(e.slot),
-                        values=(e.name + (" *" if e.readonly else ""),
-                                fmt_size(e.size), e.offset))
+                        values=(name,
+                                "<DIR>" if e.is_dir else fmt_size(e.size),
+                                "" if e.is_dir else e.offset))
+        self.fs_title.configure(text="REU filesystem  %s" % self.fs_cur_path())
         self.info.configure(
-            text="%d file(s) -- %s of %s used, %s free"
+            text="%d item(s) -- %s of %s used, %s free"
                  % (len(entries), fmt_size(self.fs.next_free),
                     fmt_size(self.fs.capacity), fmt_size(self.fs.free)))
+
+    def fs_up(self):
+        if not self.fs or self.fs_dir == 0:
+            return
+        try:
+            self.fs_dir = self.fs.raw_entry(self.fs_dir).parent
+        except Exception:
+            self.fs_dir = 0
+        self.refresh_fs()
+
+    def fs_double(self, _event):
+        for iid in self.fs_tree.selection():
+            e = self.fs.raw_entry(int(iid))
+            if e.is_dir:
+                self.fs_dir = e.slot
+                self.refresh_fs()
+                return
+        self.get()
+
+    def new_folder(self):
+        if not self.fs:
+            return
+        name = simpledialog.askstring("New folder", "Folder name (1-11 chars):",
+                                      parent=self.root)
+        if not name:
+            return
+
+        def action():
+            reufs.check_name(name)
+            slot = self.fs.mkdir(self.fs_prefix() + name)
+            self.log("made folder %s (slot %d)" % (self.fs_prefix() + name, slot))
+            self.save()
+
+        self._run(action)
 
     def save(self):
         force = self.force_var.get()
@@ -299,14 +365,14 @@ class App:
                 return
 
     def host_files(self):
-        """The selected host files; a selected directory is refused, because
-        the filesystem has no directories."""
+        """The selected host files; a selected directory is refused (use
+        Import all for a host folder tree)."""
         files = []
         for iid in self.host_tree.selection():
             if iid == "..":
                 continue
             if os.path.isdir(iid):
-                self.log("skipped %s: the filesystem has no directories"
+                self.log("skipped %s: select files, or use Import all for folders"
                          % os.path.basename(iid))
                 continue
             files.append(iid)
@@ -335,7 +401,8 @@ class App:
                     self.log("  '%s' -> '%s'" % (wanted, name))
                 with open(path, "rb") as fh:
                     blob = fh.read()
-                existing = self.fs.find(name)
+                full = self.fs_prefix() + name
+                existing = self.fs._find_child(self.fs_dir, name)
                 if existing is not None and not messagebox.askyesno(
                         "Replace?",
                         "'%s' is already in the image (slot %d, %s).\n\n"
@@ -345,8 +412,8 @@ class App:
                         parent=self.root):
                     self.log("skipped %s: kept the copy in the image" % name)
                     continue
-                slot = self.fs.put(name, blob, overwrite=True)
-                self.log("put %-14s %8s -> slot %d" % (name, fmt_size(len(blob)), slot))
+                slot = self.fs.put(full, blob, overwrite=True)
+                self.log("put %-14s %8s -> slot %d" % (full, fmt_size(len(blob)), slot))
                 put += 1
             if put:
                 self.save()
@@ -373,10 +440,11 @@ class App:
                         % target, parent=self.root):
                     self.log("skipped %s: kept the host copy" % entry.name)
                     continue
-                blob = self.fs.get(entry.name)
+                path = self.fs._entry_name(entry)
+                blob = self.fs.get(path)
                 with open(target, "wb") as fh:
                     fh.write(blob)
-                self.log("got %-14s %8s -> %s" % (entry.name, fmt_size(len(blob)), target))
+                self.log("got %-14s %8s -> %s" % (path, fmt_size(len(blob)), target))
                 got += 1
             if got:
                 self.refresh_host()
@@ -391,18 +459,24 @@ class App:
             messagebox.showinfo("Delete", "Select one or more image files first.",
                                 parent=self.root)
             return
-        names = [self.fs.raw_entry(int(i)).name for i in slots]
+        entries = [self.fs.raw_entry(int(i)) for i in slots]
+        names = [self.fs._entry_name(e) for e in entries]
         if not messagebox.askyesno(
                 "Delete",
-                "Delete %d file(s) from the image?\n\n%s\n\n"
+                "Delete %d item(s) from the image?\n\n%s\n\n"
                 "The space returns when `compact` runs on the machine."
                 % (len(names), "\n".join(names)), parent=self.root):
             return
 
         def action():
-            for name in names:
-                e = self.fs.delete(name)
-                self.log("deleted %-14s (slot %d)" % (e.name, e.slot))
+            for e in entries:
+                path = self.fs._entry_name(e)
+                if e.is_dir:
+                    self.fs.rmdir(path)
+                    self.log("removed folder %s (slot %d)" % (path, e.slot))
+                else:
+                    self.fs.delete(path)
+                    self.log("deleted %-14s (slot %d)" % (path, e.slot))
             self.save()
 
         self._run(action)
@@ -417,7 +491,7 @@ class App:
 
         def action():
             done = self.fs.export_to(directory, overwrite=True)
-            self.log("exported %d file(s) to %s" % (len(done), directory))
+            self.log("exported %d file(s)/folder(s) to %s" % (len(done), directory))
             self.refresh_host()
 
         self._run(action)

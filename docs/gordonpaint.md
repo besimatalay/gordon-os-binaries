@@ -217,6 +217,19 @@ in — which is also why the canvas is allocated in its **final** mode: the pict
 mode and colours are settled from the file (or from the command line) *before* the surface
 exists.
 
+`run grpaint <name>` takes a bare base name of at most 7 characters, appends `.pic`, and
+looks it up through the resident flat unique-name scan (first live match in directory slot
+order; the cwd and `path.cfg` are not consulted; v1 forbids duplicate basenames globally).
+So `run grpaint hires` finds `/pics/hires.pic`.
+
+Saving has two paths. If a picture with that name already exists **and is the right size**
+(10,032 bytes), the new canvas is written through the existing record in place, so the
+picture stays in the same folder and slot. If no picture exists, or the existing one has a
+different size and must be recreated, SAVE deletes the old entry and creates the new
+`<name>.pic` through `kReuCreate` in the **task cwd** (the shell's cwd when `grpaint` was
+started). Start `grpaint` from the folder where the picture belongs to keep a new/recreated
+picture there; started from root, it lands at the root.
+
 A save failure says so (`? save failed - press a key`) rather than leaving a wrong picture
 on disk.
 

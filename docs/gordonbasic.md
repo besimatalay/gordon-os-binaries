@@ -364,6 +364,9 @@ dir              ← lists the filesystem
 
 **Filename rules:**
 
+- `save` writes `name.bas` in the `/basic` folder (creating the folder if
+  it is missing); `load` reads the unique `name.bas` from the image, so
+  programs saved there load by bare name from any cwd.
 - The name is 1–7 characters, with no `.` — the `.bas` extension is
   appended for you.
 - Letters are case-sensitive (`"Prog"` and `"prog"` are different files).
@@ -374,12 +377,12 @@ dir              ← lists the filesystem
   `? bad name`.
 
 Files persist across reboots; you can also see and manage them from the
-shell with `dir`, `del`, `save`, and `load`.
+shell with `dir` and `del`.
 
 To move a program to another machine, it has to leave the REU image — that is
-where the filesystem lives. `reufs.py get prog.bas <file>` writes one out and
-`reufs.py put <file> --name prog.bas` puts one back, with `reufs-gui.py` doing
-the same from a window. Close VICE first: the emulator holds the image mapped,
+where the filesystem lives. `reufs.py get /basic/prog.bas <file>` writes one
+out and `reufs.py put <file> --name /basic/prog.bas` puts one back, with
+`reufs-gui.py` doing the same from a window. Close VICE first: the emulator holds the image mapped,
 so both refuse to change it while it runs.
 
 ---
@@ -592,4 +595,5 @@ run basic          ← launch BASIC using the REU working file basicwrk
 - **`exit`** leaves BASIC; the loader restores any tasks that were evicted
   to make room for it.
 - **`dir`**, **`save`**, and **`load`** use the REU filesystem; saved
-  programs persist across reboots.
+  programs persist across reboots. Saved `.bas` files live in `/basic`, while
+  the hidden `basicwrk` working file stays at the filesystem root.

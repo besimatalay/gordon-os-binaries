@@ -2013,6 +2013,17 @@ place. A failed save reports `? no space` or `? dir full` and leaves the old fil
 **while the tune is playing** is refused with `? stop first`: the player and the save both set the
 transfer registers up around their own REU work, so overlapping them could corrupt one of the two.
 
+`musedit` takes a bare base name of at most 7 characters and appends `.mus`/`.str`; it never takes a
+path and finds its files through the resident flat unique-name lookup (the first live match in
+directory slot order; the cwd and `path.cfg` are not consulted, and v1 forbids duplicate basenames
+globally). Opening `commodo` therefore finds `/music/commodo.mus`. On a save that has to recreate the
+file, the replacement is built as `<base>.tmp` in the **task cwd** (the shell's cwd when `musedit` was
+started; the created entry's parent is patched to that directory), the old tune is deleted, and the
+temporary is renamed to `<base>.mus` (and `<base>.str` for a pair) — the renamed entry keeps the
+temporary's cwd parent. A save that fits in place stays in the tune's folder; run `musedit` from the
+tune's folder (or root for a tune at root) and a recreated save lands there. The hidden `<base>.wrk`
+and `<base>.wrs` working copies are always at the root.
+
 The description that ships inside the file — the text `sidplay` can print — is preserved exactly,
 including any bytes after its terminator. It is not editable; see
 [What the `.mus` format supports](#what-the-mus-format-supports-and-what-it-does-not).
@@ -2023,10 +2034,12 @@ quit with unsaved changes: the status line warns with `? unsaved - q again`, and
 `SHIFT`+`S` to save or `Q` again to discard them.
 
 While you edit, the tune you are working on lives in a scratch copy called `<name>.wrk` (and
-`<name>.wrs` for a pair's second half); the `<name>.mus` and `<name>.str` themselves are only
-touched by a save. The scratches are hidden files, so `dir` does not list them while you edit
-(`dir /h` does), and they are removed when you quit — and because a deletion only tombstones a
-file's space, the REU filesystem gives that space back when you run `compact`.
+`<name>.wrs` for a pair's second half); these hidden working copies stay at the filesystem root,
+whatever the cwd. The `<name>.mus` and `<name>.str` themselves are only touched by a save. The
+scratches are hidden files, so `dir` does not list them while you edit (`dir /h` does), and they are
+removed when you quit — and because a deletion only tombstones a file's space, the REU filesystem
+gives that space back when you run `compact`. After a grow/recreate save the tune is in the task
+cwd (start `musedit` from `/music` or the tune's folder to keep it there).
 
 **To take a tune off the machine**, it has to come out of the REU image, because that is where the
 filesystem lives. Two host-side programs ship with the image for that: `reufs.py get <name>.mus

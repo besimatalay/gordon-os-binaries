@@ -890,6 +890,35 @@ that only reads files carries only `LIB_FSREAD`; one that saves or deletes carri
 `LIB_FSWRITE` too. `kReuLoad` and `kReuFindFile` are resident, so a task that only streams
 or locates a file needs neither half.
 
+### Directories and paths (`dir.lib`, lazy)
+
+`dir.lib` (id 15, 13 pool pages, lazy) provides path-aware directory operations
+to C tasks. Paths are ASCII C strings of **1-31 characters** converted to
+screen codes by the shim; relative paths start at the calling task's cwd, a
+leading `/` starts at root, and `.`/`..` mean the current/parent directory.
+Every function returns `0` on success and `1` on failure with the detail code
+in `gos_err` (the `GOS_DIR_ERR_*` constants in `gordonos_extra.h`); a path
+over 31 characters is refused with `GOS_DIR_ERR_BAD_PATH` rather than
+truncated. Basenames are globally unique in v1.
+
+| Declaration | Arguments and behaviour |
+|---|---|
+| `unsigned char __fastcall__ kDirResolve(const char *path, unsigned *slot);` | Resolve an existing directory `path`; writes its slot (`0` = root) to `*slot`. |
+| `unsigned char __fastcall__ kDirMkdir(const char *path, unsigned *slot);` | Create one directory at `path` (parent must exist); writes the new slot to `*slot`. Refuses existing names (`GOS_DIR_ERR_EXISTS`), missing parents, and full directories. |
+| `unsigned char __fastcall__ kDirRmdir(const char *path);` | Remove the empty directory at `path`. Refuses root, a task's cwd (`IN_USE`), and non-empty directories (`NOT_EMPTY`); leaves a tombstone. |
+| `unsigned char __fastcall__ kDirGetCwd(unsigned *slot);` | Read the calling task's current directory slot into `*slot`. |
+| `unsigned char __fastcall__ kDirSetCwd(const char *path);` | Set the calling task's current directory from an existing directory `path`. |
+| `unsigned char __fastcall__ kDirSplit(const char *path, unsigned *parent, char *leaf);` | Split a file `path` into its parent directory slot (`*parent`) and final component (`leaf`, a caller buffer of at least **12** bytes, returned as ASCII). Parent components must be directories without wildcards; the leaf may contain `*`/`?`. |
+| `unsigned char __fastcall__ kDirOpenPath(const char *path, gos_file_record *rec);` | Open a file for reading. An explicit path resolves under its parent; a bare name checks the cwd, then root `path.cfg` directories in order, then the flat unique-name lookup. Fills the 5-byte `gos_file_record`; refuses directories (`IS_DIR`). |
+| `unsigned char __fastcall__ kDirCreatePath(const char *path, unsigned size, gos_file_record *rec);` | Create a file entry of `size` bytes at a cwd-relative or rooted `path` (no `path.cfg` search; parent must exist; no duplicate basenames anywhere in the image). Fills `*rec`; data is left for `kReuWriteAt`. |
+| `unsigned char __fastcall__ kDirRenamePath(const char *oldPath, const char *newPath);` | Rename or move an entry between existing parents; both paths are cwd-relative or rooted (no PATH search, no wildcards). Refuses read-only entries, duplicate basenames, and moving a directory into itself or a descendant (`GOS_DIR_ERR_CYCLE`). |
+
+`kDirOpenPath` returns the same file record shape as `kReuOpen`; use
+`kReuReadAt` on it. `kDirSplit` and `kDirCreatePath` are the building blocks for
+path-aware file creation; `kDirRenamePath` moves a file or directory without
+changing its slot. These calls pull `LIB_DIR` into the task's libMask and load
+`dir.lib` lazily on first use.
+
 ### Graphics (`gfx.lib`, eager)
 
 | Declaration | Purpose |
@@ -1235,7 +1264,7 @@ the library's five-byte values live at `$90-$C5`.
   `$20`, `KF_NOT_EVICTABLE` `$40`.
 - **Library bits**: `LIB_TIME`, `LIB_FSWRITE`, `LIB_GFX`, `LIB_FP`, `LIB_STRING`,
   `LIB_SID`, `LIB_IPC`, `LIB_SPRITE`, `LIB_MOUSE`, `LIB_FSREAD`, `LIB_JOY`,
-  `LIB_SCREEN`, `LIB_SPRMULT`, `LIB_OVERLAY`, `LIB_STDIO` (ids <!-- BEGIN GENERATED:lib.ids_range -->0-14<!-- END GENERATED:lib.ids_range -->; derived into `libMask`, including the C names bound in `libc.spec`).
+  `LIB_SCREEN`, `LIB_SPRMULT`, `LIB_OVERLAY`, `LIB_STDIO` (ids <!-- BEGIN GENERATED:lib.ids_range -->0-15<!-- END GENERATED:lib.ids_range -->; derived into `libMask`, including the C names bound in `libc.spec`).
 - **Runtime data**: `GOS_FRAME_COUNT` (`*(volatile unsigned char *)0xCFFF`) is the
   display frame counter; animate on a change of it, never on the scheduler tick. The
   `GOS_REU_*` pointers expose the kernel's filesystem buffer and scratch variables for
@@ -1884,6 +1913,7 @@ and do not manipulate its `libMask` or `kArg` block by hand.
 | `sprmult.lib` | 12 / `$1000` | eager | `kSpriteVPos`, `kSpriteVLook`, `kSpriteVHide`, `kSpriteVUpdate`, `kSpriteVOff` | — | [Sprites](#sprites-spritelib-and-sprmultlib-both-eager) |
 | `overlay.lib` | 13 / `$2000` | lazy | `kOvInit`, `kOvChange` (and the generated `gos_ov_*` glue) | — | [Overlays](#mouse-joystick-sid-ipc-and-overlays) |
 | `stdio.lib` | <!-- BEGIN GENERATED:stdio.id_mask -->14 / `$4000`<!-- END GENERATED:stdio.id_mask --> | lazy | `kCrtPrintf` (`printf`), `kCrtPuts` (`puts`), `kCrtMalloc` (`malloc`), `kCrtFree` (`free`), `kCrtToScreen` (`gos_to_screen`), `kCrtToAscii` (`gos_to_ascii`), `kCrtSys` (`gos_sys`), `kCrtScrCommon` (screen-name helper) | the fixed `CRT_ZP` block | `lib-stdio.md` |
+| `dir.lib` | 15 / `$8000` | lazy | `kDirResolve`, `kDirMkdir`, `kDirRmdir`, `kDirGetCwd`, `kDirSetCwd`, `kDirSplit`, `kDirOpenPath`, `kDirCreatePath`, `kDirRenamePath` | — | [Directories and paths](#directories-and-paths-dirlib-lazy) |
 
 **Libraries and the C build:** all of a library's entries are reachable through the names
 above; `kStrcpy`, `kStrcmp`, `kByteToHex`, `kByteToDec`, `kGetTime`, `kSetTime`,

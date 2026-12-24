@@ -11,7 +11,7 @@ Two host programs do the moving. They are plain Python 3 with no packages
 | Program | Shape |
 |---|---|
 | `reufs-gui.py` | A two-pane file manager: your computer on the left, the image on the right |
-| `reufs.py` | The same library as a command line — `ls`, `get`, `put`, `rm`, `export`, `import`, `selftest` |
+| `reufs.py` | The same library as a command line — `ls`, `get`, `put`, `rm`, `mkdir`, `rmdir`, `path`, `export`, `import`, `selftest` |
 
 In the source repo both are in `tools/`; in the published package they sit beside
 the images. Either way they find `REU.bin` next to themselves, so neither needs
@@ -21,8 +21,8 @@ On Windows say `python`; on Linux and macOS `python3`.
 
 ![the file manager: the host on the left, the REU filesystem on the right](img/reufs.png)
 
-*As it opens: the image's files on the right, the current folder on the
-left, and a log across the bottom.*
+*As it opens: the image's root folders and files on the right, the current
+host folder on the left, and a log across the bottom.*
 
 ## Before you start: close VICE
 
@@ -54,23 +54,26 @@ The top bar shows which image is open, with **Browse...** to pick another and
 
 | Control | What it does |
 |---|---|
-| **Put into image →** | Copies the selected host files in. Select several with Ctrl/Shift. |
-| **← Get from image** | Writes the selected image files into the host folder the left pane shows. |
-| **Delete in image** | Tombstones the selected entries, as `del` does. |
-| **Export all...** | Writes *every* image file into a folder you choose. |
-| **Import all...** | Adds every file in a folder (no recursion — the filesystem has no folders). |
+| **Put into image →** | Copies the selected host files into the image folder the right pane shows. Select several with Ctrl/Shift. |
+| **← Get from image** | Writes the selected image files or folders into the host folder the left pane shows. |
+| **Delete in image** | Tombstones the selected files, or removes selected empty folders, as `del` and `rmdir` do. |
+| **New folder** | Makes a folder in the image folder the right pane shows. |
+| **Export all...** | Writes the whole image folder tree into a folder you choose. |
+| **Import all...** | Adds a host folder tree recursively (folders and all their files). |
 | **Allow changes while VICE runs** | The `--force` of the window. Off by default. |
 
 The left pane is a normal folder browser: double-click a folder to enter it,
-**Up** to go back. The right pane lists the image's files with name, size and
-data offset, and the header shows `N file(s) — used of capacity, free`. A log
-across the bottom records every action and every refusal, and a refusal also
-raises a dialog — nothing fails silently.
+**Up** to go back. The right pane works the same way inside the image:
+double-click a folder to enter it, **Up** returns to its parent, and the header
+shows the current rooted path plus `N item(s) — used of capacity, free`.
+Folders carry `<DIR>` in place of a size, and the rows show name, size and data
+offset. A log across the bottom records every action and every refusal, and a
+refusal also raises a dialog — nothing fails silently.
 
-![mytune.mus just copied in: the log reads put ... -> slot 147, image written](img/reufs-put.png)
+![mytune.mus just copied in: the log reads put ... -> slot N, image written](img/reufs-put.png)
 
-*After **Put**: the new file is in the image at slot 147 and the log says what
-happened, including the write itself.*
+*After **Put**: the new file is in the selected image folder and the log says
+what happened, including the write itself.*
 
 Double-clicking an image file is a shortcut for **Get**.
 
@@ -84,10 +87,13 @@ cannot leave half of its work staged.
 ## The command line
 
 ```
-python3 reufs.py ls
-python3 reufs.py get <name> <host-file>
-python3 reufs.py put <host-file> [--name <name>] [--readonly]
-python3 reufs.py rm <name>
+python3 reufs.py ls [path]
+python3 reufs.py get <path> <host-file>
+python3 reufs.py put <host-file> [--name <path>] [--readonly]
+python3 reufs.py rm <path>
+python3 reufs.py mkdir <path>
+python3 reufs.py rmdir <path>
+python3 reufs.py path [dir ...]
 python3 reufs.py export <host-directory>
 python3 reufs.py import <host-directory>
 python3 reufs.py selftest
@@ -99,22 +105,33 @@ python3 reufs.py selftest
 | `--force` | Allow a change while VICE runs, or replacement/deletion of a read-only entry |
 | `--readonly` | (`put`) store the entry with the read-only bit set |
 
-`ls` prints one line per file and a total; an entry's attributes go after its size —
+`ls [path]` lists one image folder (root if omitted) with folders marked `<DIR>`
+and one line per entry, then a total; an entry's attributes go after its size —
 `read-only`, `hidden`, or both:
 
 ```
-musedit.tsk     22.0 KB  offset 101825  read-only
-commodo.mus      1.7 KB  offset 310134
-fonts.map          11 B  offset 4014072  read-only  hidden
-...
-179 file(s), 3920.0 KB used of 15500.0 KB, 11580.0 KB free
+anim         <DIR>  offset 0
+basic        <DIR>  offset 0
+docs         <DIR>  offset 0
+fonts        <DIR>  offset 0
+gordonos     <DIR>  offset 0
+music        <DIR>  offset 0
+pics         <DIR>  offset 0
+prolog       <DIR>  offset 0
+buildid        23 B  offset 4079619  read-only
+path.cfg      128 B  offset 3789504
+shell.cfg      64 B  offset 3799460
+11 file(s), 3888.0 KB used of 15500.0 KB, 11612.0 KB free
 ```
 
-`fonts.map` (the extension-to-font pairs `edit` reads) comes hidden from the build, as
-does anything a program keeps for itself: an image the machine has run in also holds the
-work files, whose entries are hidden (`basicwrk`, musedit's `.wrk`/`.wrs`, `prolog.db`,
-`prolog.out`, and `edit`'s `ed<slot>i`, `ed<slot>0`-`3`, `ed<slot>c`, `ed<slot>u` and
-`ed<slot>r` while an editor runs). `ls` lists them with `hidden` after the size, and the
+`ls /music` lists the tunes inside that folder; `ls /gordonos` lists the tasks,
+libraries, overlays, messages and batch files.
+
+`fonts.map` (the extension-to-font pairs `edit` reads) comes hidden from the build in
+`/fonts`, as does anything a program keeps for itself: an image the machine has run in
+also holds the work files at the root, whose entries are hidden (`basicwrk`, musedit's
+`.wrk`/`.wrs`, `prolog.db`, `prolog.out`, and `edit`'s `ed<slot>i`, `ed<slot>0`-`3`,
+`ed<slot>c`, `ed<slot>u` and `ed<slot>r` while an editor runs). `ls` lists them with `hidden` after the size, and the
 machine's `dir` leaves them out unless it is given `/h`.
 
 `put` and `import` **replace silently** — they are for scripts, where a prompt
@@ -122,6 +139,34 @@ would be a nuisance. The window is the interactive one. `export` likewise
 overwrites host files of the same name.
 
 Exit codes: `0` done, `1` refused (with the reason on stderr).
+
+### Prolog `.pl` files
+
+The Prolog interpreter reads `.pl` programs from text stored in screen codes
+(one CR + NUL per line, `a`-`z` as `$01`-`$1A`, and the shifted glyphs `_ \ | [
+] ^ { } @` in the codes the `prolog.fnt` font maps them to), as
+`src/prolog/*.pl` are seeded. `reufs.py` and the GUI convert `.pl` files
+automatically on every transfer, so host files stay ordinary ASCII with LF
+line endings:
+
+- **On the way in** (`put`, `import`, **Put into image**): an ASCII `.pl` file
+  is converted to the screen-code form, each host line ending in CR + NUL.
+  Lowercase `m` is screen code `$0D`, distinguished from the CR of a CR + NUL
+  line ending by the NUL that follows the CR.
+- **On the way out** (`get`, `export`, **Get from image**): the screen-code text
+  is converted back to ASCII with LF line endings. The bundled samples
+  round-trip byte-for-byte against `src/prolog/*.pl`.
+- **Refused content:** a `.pl` transfer that is not 7-bit ASCII, or contains a
+  character with no Prolog screen code (such as a tab), is refused with a clear
+  error rather than stored differently. For raw access to the image bytes from
+  Python, use `fs.get(path, raw=True)`.
+
+```
+python3 reufs.py get /prolog/lists.pl lists.pl
+python3 reufs.py put myprog.pl --name /prolog/myprog.pl
+```
+
+Other extensions are transferred byte-for-byte.
 
 ### Names the filesystem cannot hold
 
@@ -180,9 +225,9 @@ import reufs
 fs = reufs.ReuImage("REU.bin")     # reads the whole image
 for e in fs.entries():             # Entry(slot, name, offset, size, deleted, readonly)
     print(e.name, e.size)
-blob = fs.get("immig.wrk")
-fs.put("mine.mus", blob)           # appends, as the OS does
-fs.delete("immig.wrk")
+blob = fs.get("/music/immig.mus")
+fs.put("/music/mine.mus", blob)    # appends, as the OS does
+fs.delete("/music/immig.mus")
 fs.save()                          # refused while VICE runs unless force=True
 ```
 
@@ -216,7 +261,7 @@ the host is one the machine could have written itself.
 | **Slots** | 511 usable entries (slot 0 is the header). |
 | **One file** | At most **65,535 bytes** — the size field is 16-bit. |
 | **Capacity** | `$3000` in bank 5 plus `$10000` per bank above it: **15.1 MB** on a 16 MB REU. |
-| **No folders** | Flat, by design. |
+| **Folders** | Directory entries carry flags bit 4 (`DIR`), zero offset and size, and parent slots. Paths use `/` separators and `.` / `..`; basenames are still unique across the image in v1. |
 | **No timestamps** | Name, offset, size and the flags byte is all an entry holds. |
 
 Writes are atomic: the image is changed in memory and written to a sibling

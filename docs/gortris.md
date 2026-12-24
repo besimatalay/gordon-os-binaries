@@ -11,7 +11,7 @@
 | **Display** | its own surface, whole screen (row 24 included), own colours |
 | **Files** | `gortris.hi` (3 × 10 bytes); the tune `tetris.mus` |
 | **Libraries** | `fswrite.lib` (lazy: the hi-score table) + `sid.lib` (lazy: the music) + `joy.lib` (lazy: the port-2 stick) |
-| **Footprint** | 23 code + `fswrite.lib` 8 + `sid.lib` 17 + `joy.lib` 1 + a 3-page tune window = **52 of the pool's 115 pages** |
+| **Footprint** | 24 code + `fswrite.lib` 8 + `sid.lib` 17 + `joy.lib` 1 + a 3-page tune window = **53 of the pool's 115 pages** |
 | **Source** | `src/tasks/dynamic/gortris.inc`, wrapped by `gortris.asm` |
 
 **Provenance.** The game logic is a port of Wiebo de Wit's `wiebow/tetris.c64` (MIT) — the
@@ -200,7 +200,11 @@ type over.
 
 The save is **find → delete → save**, because `kReuSave` refuses a duplicate name; the
 filesystem's delete is a **tombstone** (it frees the name only), so every save costs one
-directory slot and 30 fresh bytes, and only `format` reclaims them.
+directory slot and 30 fresh bytes, and only `format` reclaims them. The name is bare and
+looked up through the flat unique-name scan (cwd/`path.cfg` are not consulted). After
+`kReuSave` the game patches the new entry's parent to its task cwd (the shell's cwd when
+`gortris` started), so run it from `/music` or another folder and `gortris.hi` is saved there;
+started from root, it lands at the root.
 
 The name editor is a **yielding loop**, not `kReadString` — `kReadString` spins without
 yielding, which would freeze the whole machine. It echoes each character itself, accepts the
@@ -251,7 +255,7 @@ so no drone is left behind, but the music child is parked rather than reaped gra
 - **Pinned and single-instance.** It owns the display and holds its board, so eviction is not
   an option — the loader's restore would restart it cold. A second `run gortris` gets
   `? already running`.
-- **52 of the pool's 115 pages while it is live**, margin 63 (23 code + 8 `fswrite.lib` + 17
+- **53 of the pool's 115 pages while it is live**, margin 62 (24 code + 8 `fswrite.lib` + 17
   `sid.lib` + 1 `joy.lib` + a 3-page tune window block), and it holds its libraries for the
   whole session because the hi-score table has to be *written* — which is what
   `tools/check-pool-budget.ps1` reports.

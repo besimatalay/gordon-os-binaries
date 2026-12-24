@@ -127,6 +127,7 @@ F_HIDDEN = 0x20                  # flags bit 5: dir and BASIC's DIR leave it out
 F_DIR = 0x10                     # flags bit 4: directory entry
 FS_VERSION = 2
 FS_PATH_MAX = 31
+PATH_CFG_MAX = 128
 
 MAX_FILE = 0xFFFF
 
@@ -181,6 +182,71 @@ def decode_name(raw):
         else:
             out.append(chr(96 + b) if 1 <= b <= 26 else chr(b))
     return "".join(out)
+
+
+# --- Prolog .pl text: ASCII <-> the image's screen-code mapping ------------
+#  Prolog source files in the image are stored in the screen codes the
+#  interpreter reads (and that build-reu.ps1 encodes the samples with):
+#  a-z -> $01-$1A; the shifted glyphs use the prolog font's codes; every other
+#  printable ASCII byte (< 96) passes through; each line ends CR + NUL.
+PROLOG_MAP = {
+    "_": 0x60, "\\": 0xA0, "|": 0x5D, "[": 0x1B, "]": 0x1D,
+    "^": 0x1E, "{": 0x74, "}": 0x6A, "@": 0xDE,
+}
+PROLOG_UNMAP = {v: ord(k) for k, v in PROLOG_MAP.items()}
+
+
+def _is_prolog_name(name):
+    leaf = name.replace("\\", "/").split("/")[-1]
+    return leaf.lower().endswith(".pl")
+
+
+def prolog_encode_text(blob):
+    """Host ASCII .pl text -> the image's screen-code form (CR+NUL lines)."""
+    try:
+        text = blob.decode("ascii")
+    except UnicodeDecodeError:
+        raise FsError("a .pl file must be ASCII text: the Prolog font has no "
+                      "mapping for non-ASCII bytes", 4)
+    out = bytearray()
+    for line in text.splitlines():
+        for ch in line:
+            o = ord(ch)
+            if 0x61 <= o <= 0x7A:
+                out.append(o - 0x60)
+            elif ch in PROLOG_MAP:
+                out.append(PROLOG_MAP[ch])
+            elif 0x20 <= o <= 0x5F:
+                out.append(o)
+            else:
+                raise FsError("cannot store %r in a .pl file: it has no "
+                              "Prolog screen code (ASCII text only)" % ch, 4)
+        out += b"\r\x00"
+    return bytes(out)
+
+
+def prolog_decode_text(blob):
+    """The image's screen-code .pl form -> host ASCII text (LF lines)."""
+    out = bytearray()
+    i = 0
+    while i < len(blob):
+        b = blob[i]
+        i += 1
+        if b == 0x0D:
+            if i < len(blob) and blob[i] == 0:
+                out.append(0x0A)       # CR + NUL is a line ending
+                i += 1
+            else:
+                out.append(ord("m"))   # a lone $0D is lowercase m
+        elif b == 0:
+            continue
+        elif 0x01 <= b <= 0x1A:
+            out.append(b + 0x60)
+        elif b in PROLOG_UNMAP:
+            out.append(PROLOG_UNMAP[b])
+        else:
+            out.append(b)
+    return bytes(out)
 
 
 def check_name(name):
@@ -486,15 +552,18 @@ class ReuImage:
         return out
 
     def set_path_dirs(self, dirs):
-        """Write the root path.cfg, one directory per line."""
+        """Write the root path.cfg, one directory per line, padded to 128 bytes."""
         for d in dirs:
             self._resolve_dir(d)
         body = ("\n".join(dirs) + "\n") if dirs else "# path.cfg\n"
+        if len(body) > PATH_CFG_MAX:
+            raise FsError("path.cfg would exceed %d bytes" % PATH_CFG_MAX, 1)
+        body = body.ljust(PATH_CFG_MAX, " ")
         self.put("path.cfg", body.encode("ascii"), overwrite=True)
         return body
 
     def _resolve_dir(self, path, cwd=0):
-        if path in ("", "/"):
+        if path in ("", "/") or (cwd == 0 and path in (".", "..")):
             return 0
         e = self.resolve(path, cwd)
         if e is None:
@@ -524,8 +593,9 @@ class ReuImage:
         return "/".join(reversed(parts))
 
     # -- data --------------------------------------------------------------
-    def get(self, name):
-        """The bytes of `name`."""
+    def get(self, name, raw=False):
+        """The bytes of `name` (a .pl file is decoded from Prolog screen codes
+        to host ASCII unless raw=True)."""
         e = self.find(name)
         if e is None:
             raise FsError("no such path in the image: %s" % name)
@@ -538,7 +608,10 @@ class ReuImage:
         if end > len(self.data):
             raise FsError("%s says %d bytes at %d, which runs past the end of "
                           "the image" % (name, e.size, e.offset))
-        return bytes(self.data[start:end])
+        out = bytes(self.data[start:end])
+        if not raw and _is_prolog_name(e.name):
+            return prolog_decode_text(out)
+        return out
 
     def put(self, name, blob, overwrite=False, readonly=False, force=False):
         """Add a file, appended the way the OS appends one.
@@ -573,6 +646,8 @@ class ReuImage:
         if not blob:
             raise FsError("a zero-length file cannot be stored -- the "
                           "filesystem reads size 0 as an empty slot", 4)
+        if parts[-1].lower().endswith(".pl"):
+            blob = prolog_encode_text(blob)
         if len(blob) > MAX_FILE:
             raise FsError("%d bytes is over the 16-bit size field's %d"
                           % (len(blob), MAX_FILE))
@@ -1043,6 +1118,24 @@ def _selftest():
             lambda: scratch.put("~|`", b"x"), 4)
     os.unlink(under_path)
 
+    # Prolog .pl files convert between host ASCII and the interpreter's
+    # screen-code text (the font's mapped characters and CR+NUL lines)
+    src = b"m_z[A]^|{}\\@\n"
+    want = bytes([0x0D, 0x60, 0x1A, 0x1B, 0x41, 0x1D, 0x1E, 0x5D,
+                  0x74, 0x6A, 0xA0, 0xDE, 0x0D, 0x00])
+    ok("prolog_encode_text maps .pl characters and lines",
+       prolog_encode_text(src) == want)
+    ok("prolog_decode_text reverses the mapping",
+       prolog_decode_text(want) == src)
+    scratch.put("t.pl", src)
+    ok("put .pl stores the Prolog screen-code form",
+       scratch.get("t.pl", raw=True) == want)
+    ok("get .pl decodes back to ASCII", scratch.get("t.pl") == src)
+    refuses("a non-ASCII .pl file is refused",
+            lambda: prolog_encode_text(b"\xe9"), 4)
+    refuses("a tab .pl file is refused",
+            lambda: prolog_encode_text(b"a\tb"), 4)
+
     # directories, parent fields and the path.cfg environment file
     dir_path = os.path.join(tempfile.gettempdir(), "reufs-selftest-dir.bin")
     db = bytearray(DATA_BASE + 4096)
@@ -1212,13 +1305,14 @@ def main(argv=None):
             with open(args.file, "rb") as fh:
                 blob = fh.read()
             wanted = args.name or os.path.basename(args.file)
-            for line in name_report(wanted):
+            leaf = wanted.replace("\\", "/").split("/")[-1]
+            for line in name_report(leaf):
                 print(line)
-            stored = store_name(wanted)
-            slot = fs.put(stored, blob, overwrite=True,
+            stored = store_name(leaf)
+            slot = fs.put(wanted, blob, overwrite=True,
                           readonly=args.readonly, force=args.force)
             fs.save(force=args.force)
-            note = "" if stored == wanted else " as '%s'" % stored
+            note = "" if stored == leaf else " as '%s'" % stored
             print("put '%s'%s (%s) in slot %d%s"
                   % (wanted, note, _fmt(len(blob)), slot,
                      " read-only" if args.readonly else ""))

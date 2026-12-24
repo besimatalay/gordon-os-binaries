@@ -86,10 +86,24 @@ The first `tell` or `append` also makes `prolog.out`, 65,280 bytes, where the
 text for an output file collects until `told` (see
 [Files of data](#files-of-data)).
 
-`prolog.db` and `prolog.out` are Prolog's work files. Both are hidden files:
-`dir` and BASIC's `DIR` leave them out, `dir /h` lists them, and Prolog marks
-them hidden each time it opens them. They stay in the filesystem between
-sessions, so the next session finds them instead of making them again.
+`prolog.db` and `prolog.out` are Prolog's work files. Both are hidden files,
+and they always live at the filesystem **root** whatever the cwd: `dir` and
+BASIC's `DIR` leave them out, `dir /h` lists them, and Prolog marks them hidden
+each time it opens them. They stay in the filesystem between sessions, so the
+next session finds them instead of making them again.
+
+Prolog takes bare file names of 1–11 characters (no paths) and finds program
+and input files (`run prolog <program>`, `load/1`, `consult/1`, `see/1`) with
+the resident flat unique-name lookup: the first live match in directory slot
+order, not cwd or `path.cfg`. The filesystem keeps basenames globally unique in
+v1, so there is normally one match. Output files and `save/1` replace a file by
+building `prolog.tmp` in the **task cwd** (the shell's cwd when Prolog was
+started; the new entry's parent is patched to that directory), deleting the old
+file and renaming the temporary into its name — keeping the temporary's cwd
+parent — so files written by `tell`/`append`/`told` and by `save/1` land in the
+cwd Prolog was started from. Start `run prolog` from `/prolog` (or the target
+folder) to keep saved programs there; started from root, they land at the
+root.
 
 The database is not kept between sessions: `save` a program to keep it, and
 `load` it the next time.
@@ -550,6 +564,11 @@ A program can be written and changed in the editor: `run edit <name>.pl` opens i
 ([edit.md](edit.md#fonts)). To read one with `type`, run `setfont prolog` first (see
 [the keyboard and the font](#the-keyboard-and-the-font)). Files are
 stored in screen codes, each line ended by CR and NUL, as `edit` writes them.
+The host tools convert `.pl` files automatically: `reufs.py get`/`export` and
+the GUI's **Get** decode the screen codes (including the shifted glyphs
+`_ \ | [ ] ^ { } @` and line endings) back to ordinary ASCII, and
+`reufs.py put`/`import`/**Put** encode ASCII `.pl` files to the interpreter's
+form — see [reufs.md](reufs.md#prolog-pl-files).
 
 ### The sample programs
 
@@ -611,8 +630,9 @@ show it, and `see` reads it back.
 
 **How an output file is written.** A file in the REU filesystem has a fixed size,
 so the text collects in `prolog.out` (made by the first `tell`, 65,280 bytes) and
-`told` makes the file at exactly the text's size, copies the text in and drops the
-old file. So:
+`told` makes the file at exactly the text's size via the temporary
+`prolog.tmp` in the task cwd, copies the text in, drops the old file and renames
+the temporary into place (so the finished file is in that cwd). So:
 
 - a file is only written by `told`, by a `tell` or `append` that closes it, or by
   `tell(user)`; `halt` before `told` leaves the old file as it was;

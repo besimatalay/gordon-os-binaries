@@ -468,6 +468,8 @@ gos_sys (SYS_SLEEP);
 | `unsigned char __fastcall__ gos_sys (unsigned char n);` | dispatch syscall `n` through the shared `stdio.lib` entry `kCrtSys`; returns the dispatcher's A byte |
 | `unsigned char __fastcall__ gos_to_screen (unsigned char c);` | ASCII to C64 screen code through the shared `stdio.lib` entry `kCrtToScreen`; unsupported characters become `?` (`$3F`) |
 | `unsigned char __fastcall__ gos_to_ascii (unsigned char sc);` | screen code to ASCII through the shared `stdio.lib` entry `kCrtToAscii`; returns `0` when the code has no ASCII equivalent |
+| `unsigned char __fastcall__ gos_wait_any_key (void);` | wait for any key regardless of `kbFocus` (command tasks read the keyboard ring directly, yielding when empty); returns the screen code |
+| `unsigned char __fastcall__ gos_poll_break (void);` | non-blocking RUN/STOP check over the keyboard ring; returns `1` and drains the ring on `$83`, else `0` |
 | `unsigned char *gos_data (void);` | the task's instance buffer (`dataPtr`); not available in a thread child |
 | `void gos_args (void);` | rebuild `gos_argc`/`gos_argv` from the current command line (linked with `"args": true`) |
 | `extern unsigned char gos_err;` | detail code of the last failing FS/loader/library call (`0` after success) |

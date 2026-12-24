@@ -1,6 +1,14 @@
 GordonOS — Third-Party Notices
 ================================
 
+The original GordonOS code is licensed under GPL-2.0. The components below
+carry their own terms, some of them more restrictive: EhBASIC and Lee
+Davison's filesystem code are for non-commercial use only, and the Enhanced
+SID Player has no explicit licence. Because these components are compiled
+into the shipped binaries, those binaries as a whole are subject to these
+terms and are for non-commercial use only. See `docs/LICENSE.md` for how
+the GPL-2.0 grant and these components are combined.
+
 EhBASIC v2.22p5
 ---------------
 Derived from EhBASIC.
@@ -15,6 +23,25 @@ any distribution that includes human readable files a file that
 includes the above string in a human readable form.
 
 For commercial use please contact Lee Davison for conditions.
+
+Files in this tree derived from EhBASIC:
+
+  `src/tasks/dynamic/ehbasic.asm`    the interpreter, ported to GordonOS
+  `src/tasks/dynamic/basic.asm`      GordonOS wrapper, I/O layer and line-editor
+                                     integration; includes ehbasic.asm and
+                                     builds `basic.tsk`
+  `src/tasks/dynamic/basicedit.inc`  full-screen line editor ported from the
+                                     EhBASIC edit-line code
+  `src/libs/fp.asm`                  floating-point core extracted from
+                                     EhBASIC; builds `fp.lib`
+  `reference/ehbasic-original.asm`   upstream reference copy
+  `reference/ehbasic-editline.asm`   preserved reference editor
+
+The built `basic.tsk` and `fp.lib` embed the required "Derived from EhBASIC"
+string as ASCII bytes in their code body (`ehbasicNotice`, `fpEhbasicNotice`),
+so every distributed binary image containing them — including the REU images —
+carries it. `basic.tsk` and `fp.lib` are therefore non-commercial derivatives
+of EhBASIC under the terms above.
 
 6502 ROM File System (filesys.asm)
 ----------------------------------

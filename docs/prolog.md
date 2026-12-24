@@ -8,16 +8,14 @@
 *`run prolog lists`: the sample program loaded, then quicksort, merge sort and three
 more queries answered.*
 
-GordonProlog is the crowning achievement of GordonOS: a real Prolog system, the
-language of the AI textbooks and of a generation of expert systems, running on
+GordonProlog is an implementation of Edinburgh Prolog for GordonOS, running on
 a 1 MHz 6502 with 64 KB of RAM. It reads clauses and queries at a `?- ` prompt
-and answers each query the way the textbooks do, with unification,
-backtracking and cut, a garbage collector, grammar rules,
-`findall`/`bagof`/`setof`, 32-bit arithmetic, keyboard input, reading and
-writing files of data, and programs saved and loaded as text. It is a serious programming language, written from
-scratch for the machine, and the OS now offers it beside BASIC.
+and answers each query with unification, backtracking and cut, a garbage
+collector, grammar rules, `findall`/`bagof`/`setof`, 32-bit arithmetic, keyboard
+input, reading and writing files of data, and programs saved and loaded as text.
+It is written from scratch for the machine, and it ships beside BASIC.
 
-It could only exist on this OS:
+Its design relies on the OS's overlays and REU filesystem:
 
 - **Overlays.** The interpreter is far bigger than the memory a task gets. Its
   resident core (the solver, unification, the heap and the built-in dispatch)

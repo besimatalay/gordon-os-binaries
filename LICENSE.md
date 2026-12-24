@@ -4,10 +4,15 @@ GordonOS — Preemptive multitasking kernel for the Commodore 64
 
 Copyright (C) 2024–2026  Besim Atalay
 
-This program is free software; you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation; either version 2 of the License, or
-(at your option) any later version.
+The **original GordonOS code** — everything in this repository except the
+third-party components listed under *Third-Party Components* below — is free
+software; you can redistribute it and/or modify it under the terms of the GNU
+General Public License as published by the Free Software Foundation; either
+version 2 of the License, or (at your option) any later version.
+
+That grant does not cover the third-party components. The published binaries
+combine original code with them, so see *Combined binaries and the GPL-2.0
+exception* below and `NOTICE` for the component-by-component terms.
 
 ---
 
@@ -15,10 +20,22 @@ the Free Software Foundation; either version 2 of the License, or
 
 **EhBASIC v2.22p5** — Enhanced 6502 BASIC interpreter.
 Copyright (C) 2001–2016 Lee Davison.
-Included as `src/tasks/dynamic/ehbasic.asm` with GordonOS I/O patches in `src/tasks/basic.inc`.
-Distributed under Lee Davison's terms: free for non-commercial use;
-any derivative work must include the string "Derived from EhBASIC"
-in binary distributions. See `NOTICE` file for details.
+EhBASIC-derived files in this tree are `src/tasks/dynamic/ehbasic.asm`
+(the interpreter), `src/tasks/dynamic/basic.asm` (the GordonOS wrapper, which
+includes it and builds `basic.tsk`), `src/tasks/dynamic/basicedit.inc` (the
+full-screen line editor, ported from the EhBASIC edit-line code),
+`src/libs/fp.asm` (the floating-point core, extracted from EhBASIC and built
+as `fp.lib`), and the two reference copies under `reference/`. They are
+distributed under Lee Davison's terms: free for non-commercial use; any
+derivative work must include the string "Derived from EhBASIC" in binary
+distributions. The built `basic.tsk` and `fp.lib` embed that string in their
+code body. See `NOTICE` for details and the full file list.
+
+**Lee Davison 6502 ROM filesystem** — parts of `src/kernel/reu-fs.inc` are
+adapted from `reference/filesys.asm` (notably the file/directory search and
+the entry format). Lee Davison's code is free but not copyright free and its
+derivative works may be distributed for non-commercial use only. See `NOTICE`
+for details.
 
 **Enhanced SID Player (.mus player)** — the `sidplay` task
 (`src/libs/sidplay.inc`). Original by Craig Chamberlain
@@ -27,6 +44,10 @@ in binary distributions. See `NOTICE` file for details.
 `ComputeSidPlayerC64Source` repository. Neither the original nor the
 disassembly carries an explicit license. See `NOTICE` for details.
 
+**ALF images** — the boot banner `logo320` and the sample pictures
+`alf.pic`/`alfgs.pic` contain images of the character ALF, included
+non-commercially and claimed as fair use. See `NOTICE` for details.
+
 **cc65 C toolchain and runtime (V2.19)** — the C tasks are compiled with the
 host-side cc65 toolchain and link cc65's `none.lib` runtime library, so
 compiled C task binaries contain cc65 runtime code. cc65 is distributed under
@@ -34,14 +55,27 @@ the zlib licence, which is permissive and GPL-2.0-compatible; the toolchain
 itself is a build prerequisite rather than part of the GordonOS source tree.
 See `NOTICE` for the licence text.
 
-**The GPL-2.0 grant covers the original GordonOS code only.** EhBASIC and the
-Enhanced SID Player above are excluded from it and carry their own, more
-restrictive terms, which the published binaries inherit: EhBASIC is
-**non-commercial use only**, and the Enhanced SID Player carries **no licence at
-all**. cc65's zlib licence is permissive and GPL-2.0-compatible and does not
-restrict the GPL grant. The canonical copy of the GPL-2.0 text is the
-repository-root `LICENSE`; see `NOTICE` for the full component-by-component
-terms.
+## Combined binaries and the GPL-2.0 exception
+
+The kernel, the tasks, the libraries and the REU images combine original
+GordonOS code with the third-party components above. EhBASIC and Lee Davison's
+filesystem code carry non-commercial terms, and the Enhanced SID Player has no
+explicit licence; GPL-2.0 does not permit a distributed work to add such
+restrictions to the code it covers.
+
+As the copyright holder of the original GordonOS code, the maintainer grants a
+special exception to GPL-2.0 for these combinations: the original GordonOS
+code may be combined with the third-party components listed in `NOTICE`, and
+the resulting binaries may be distributed, provided that (a) the GPL-2.0 terms
+continue to apply to the original GordonOS code, and (b) the third-party terms
+in `NOTICE` are met. This exception grants no rights in the third-party
+components beyond their own terms and does not relicense them.
+
+Accordingly, the **combined binaries are for non-commercial use only** and
+must carry the notices `NOTICE` requires (including the string "Derived from
+EhBASIC"). The canonical copy of the GPL-2.0 text is the repository-root
+`LICENSE`, reproduced at the end of this file; `NOTICE` has the full
+component-by-component terms.
 
 This program is distributed in the hope that it will be useful,
 but WITHOUT ANY WARRANTY; without even the implied warranty of

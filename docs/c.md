@@ -563,6 +563,7 @@ worker and kills it. The `gos_thread_*` declarations live in `<gos.h>`.
 | `start.s` | `gos_start` (the `.com`/`.tsk` split, arguments and `main`) and `gos_finish` | 40 B code + 1 B BSS (`.com` without arguments), 72-73 B with arguments; 41 B for `.tsk` |
 | `write.s` | `_write`: ASCII → screen code → `kPrintChar`, newline through `kNewline` | linked when cc65 stream output (`putchar`/`fwrite`) is used |
 | `read.s` | `_read`: keyboard → buffered line editor → ASCII for cc65's stdio input | 236 B code + 68 B BSS; linked on `fgets`/`getchar` |
+| `waitkey.s` | `gos_wait_any_key` (blocking ring read for command tasks without kbFocus) and `gos_poll_break` (non-blocking RUN/STOP check) | linked when a task uses the helpers |
 | `charset.s` | `gos_to_screen` / `gos_to_ascii` and the 96-byte table; built into `stdio.lib` as the shared `kCrtToScreen`/`kCrtToAscii` entries | in `stdio.lib` (lib 14) |
 | `conv.s` | `_gos_scr1`/`_gos_scr2` (fixed 16-byte screen-code name buffers), `_gos_asc_inplace`, `_gos_dynbuf`, `_gos_err`, one archive member each; the shared conversion loop is `conv_common.s` in `stdio.lib` | linked by the shims that need each helper |
 | `fsres.s` | the shared 0/1 result tail of the filesystem shims | 21 B when a shim uses it |
@@ -611,9 +612,9 @@ whole body, so `crt0` has no `zerobss` pass.
 The C text utilities (`more`, `manual`, `hex`, `grep`, `wc`, `sum`) live under `src/c/` and are built as `.com` commands through the same C toolchain.
 
 Across the <!-- BEGIN GENERATED:c.task_count -->28<!-- END GENERATED:c.task_count --> C tasks, the task binaries total
-<!-- BEGIN GENERATED:c.total_bytes -->65,062<!-- END GENERATED:c.total_bytes --> B
-(<!-- BEGIN GENERATED:c.code_bytes -->50,768<!-- END GENERATED:c.code_bytes --> B of code and
-<!-- BEGIN GENERATED:c.fixups -->3,535<!-- END GENERATED:c.fixups --> fixups).
+<!-- BEGIN GENERATED:c.total_bytes -->71,965<!-- END GENERATED:c.total_bytes --> B
+(<!-- BEGIN GENERATED:c.code_bytes -->57,079<!-- END GENERATED:c.code_bytes --> B of code and
+<!-- BEGIN GENERATED:c.fixups -->3,831<!-- END GENERATED:c.fixups --> fixups).
 
 ## The two stacks
 

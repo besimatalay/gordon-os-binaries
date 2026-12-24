@@ -13,42 +13,32 @@ is not included here.
 
 ### What it is for
 
-GordonOS **began as a hobby project and is now a fully featured OS that stands comparison
-with almost any preemptive multitasking OS ever written for the C64.** Preemptive
-scheduling with REU-swapped contexts, a relocatable loader with eviction and residency,
-refcounted shared libraries, a persistent filesystem, 28 bitmap surfaces, sprites whose
-state travels with the display, hardware sprite multiplexing, raster splits and a per-task
-fine scroll — all of it reachable from an ordinary task by calling it.
+The kernel owns the machine, and tasks are expected — and in several places enforced — to
+use its interfaces: raster effects go through a frame hook and the kernel's raster splits;
+sprite multiplexing is a library; sprites are a shadow that the per-frame commit publishes,
+so nothing has to poke `$D000-$D02E` and nothing can tear; graphics and text use the kernel
+and its libraries.
 
-Its **ethos is the complete antithesis of what the C64 is used for today.** The modern C64
-program is usually one hand-rolled effect: a bespoke raster trick, the timing derived from
-scratch, and an "OS" that is a loading screen. Here the kernel owns the machine, and the
-programmer is **expected — and in several places enforced — to use it.** Raster effects go
-through a frame hook and the kernel's raster splits. Sprite multiplexing is a library.
-Sprites are a shadow that the per-frame commit publishes, so nothing has to poke
-`$D000-$D02E` and nothing can tear. Reinventing any of it is not clever here — it is a task
-fighting the kernel for a register the kernel will overwrite next frame.
+The OS's subsystems — preemptive scheduling with REU-swapped contexts, a relocatable loader
+with eviction and residency, refcounted shared libraries, a persistent filesystem, 28 bitmap
+surfaces, sprites whose state travels with the display, hardware sprite multiplexing, raster
+splits and a per-task fine scroll — are reachable from an ordinary task through kernel calls.
 
-What that buys is an OS with **enough in it to carry a serious application**, not just a
-demo that proves it boots. [The tune editor](docs/musedit.md) is a tracker and editor for
-Sidplayer tunes with a 64 KB score in the REU,
-[GordonPaint](docs/gordonpaint.md) is a 1351 paint program with thirteen tools and an undo
-ring, and [the editor](docs/edit.md) holds a 4,096-line document in the REU with undo,
-redo and a clipboard — all ordinary tasks, using the same calls any new program would
-use. The sound
-library plays the two halves of a six-voice tune on **two SID chips at once** — one
-channel per chip, swapped between jiffies through the REU, with the second chip's address
-published so the OS can silence a chip whose player is gone — and it can also mirror one
-tune onto both chips from a single stream.
+Applications ship as ordinary tasks using the same calls any new program would use:
+[The tune editor](docs/musedit.md) is a tracker and editor for Sidplayer tunes with a 64 KB
+score in the REU, [GordonPaint](docs/gordonpaint.md) is a 1351 paint program with thirteen
+tools and an undo ring, and [the editor](docs/edit.md) holds a 4,096-line document in the
+REU with undo, redo and a clipboard. The sound library plays the two halves of a six-voice
+tune on **two SID chips at once** — one channel per chip, swapped between jiffies through
+the REU, with the second chip's address published so the OS can silence a chip whose player
+is gone — and it can also mirror one tune onto both chips from a single stream.
 
-Its crowning achievement is **[GordonProlog](docs/prolog.md)**: a real Edinburgh Prolog,
-with unification, backtracking and cut, a garbage collector, grammar rules,
-`findall`/`bagof`/`setof`, 32-bit arithmetic, keyboard input, files of data and programs saved as text —
-a serious programming language the OS now offers, on a 1 MHz machine with 64 KB. It is
-only possible because of what the OS is: 17 KB of the interpreter is ten overlay pieces
-taking turns in one 2 KB window, and its clause database is a 64 KB file in the REU that
-holds thousands of clauses. `run prolog`, or `run prolog family` to start with a sample
-program loaded.
+**[GordonProlog](docs/prolog.md)** is a full Edinburgh Prolog implementation: unification,
+backtracking and cut, a garbage collector, grammar rules, `findall`/`bagof`/`setof`, 32-bit
+arithmetic, keyboard input, files of data and programs saved as text, running on a 1 MHz
+machine with 64 KB. The interpreter is 17 KB of cold code in ten overlay pieces taking turns
+in one 2 KB window, and its clause database is a 64 KB file in the REU that holds thousands
+of clauses. `run prolog`, or `run prolog family` to start with a sample program loaded.
 
 **And there is C:** a task can be written in ordinary
 cc65 C on the host and compiled into the same relocatable task binary as an assembly task.
@@ -538,11 +528,22 @@ the shell boots.
 
 ## License / Notice
 
-GordonOS is licensed under the GNU GPL v2 or later - see `LICENSE.md`.
-Third-party notices (EhBASIC, filesystem code, the Enhanced SID Player used by
-the `sidplay` task, the *Caminandes* animation, and the ALF images -- the boot
-banner `logo320` and the sample pictures `alf.pic`/`alfgs.pic`, included
-non-commercially and claimed as fair use) are in `NOTICE`.
+The **original GordonOS code** is licensed under **GPL-2.0**; see `LICENSE.md`
+(which also states the GPL-2.0 exception for combining it with the third-party
+components) and `NOTICE` for the full component-by-component terms.
+
+Third-party components included in these binaries: **EhBASIC v2.22p5**
+(C) 2001–2016 Lee Davison, free for non-commercial use only (the `basic.tsk`
+and `fp.lib` binaries embed the required "Derived from EhBASIC" string);
+**Lee Davison's 6502 ROM filesystem**, adapted in the kernel's REU filesystem
+(non-commercial use only); the **Enhanced SID Player** used by the `sidplay`
+task (no explicit license); the *Caminandes* animation; and the ALF images —
+the boot banner `logo320` and the sample pictures `alf.pic`/`alfgs.pic`,
+included non-commercially and claimed as fair use.
+
+Because these components carry non-commercial or unstated terms, the **shipped
+binaries are for non-commercial use only**. Keep `LICENSE.md` and `NOTICE`
+with any copy you redistribute.
 
 The `sidplay` player routine is a port of COMPUTE!'s Enhanced SID
 Player (Craig Chamberlain, 1986) as disassembled by Chris Zinn (2025).

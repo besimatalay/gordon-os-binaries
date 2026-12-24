@@ -10,9 +10,9 @@
 | **Start** | `run edit <file>` (opens or creates it) · `run edit` prints a usage line on the shell's screen and exits |
 | **Screen** | its own hires surface: rows 0-23 are the document window, row 24 is a reverse-video status bar |
 | **Libraries** | `fsread.lib` + `fswrite.lib` (the REU FS holds the files and the editor's working files) |
-| **Document** | up to **4,096 lines × 40 columns** and a **65,535-byte** saved file, CR+NUL line endings, filenames of 1-11 characters |
+| **Document** | up to **4,096 lines × 40 columns** and a **65,535-byte** saved file; CR+NUL screen-code text or plain ASCII LF text, filenames of 1-11 characters |
 | **Undo** | STOP+U / STOP+R: every change can be undone and redone, a run of typing or a paste as one step |
-| **Footprint** | 51 code + `fsread.lib` 2 + `fswrite.lib` 8 + `string.lib` 5 + `screen.lib` 1 (all four lazy) + a 9-page store block = **76 of the pool's 115 pages**, margin 39 |
+| **Footprint** | 53 code + `fsread.lib` 2 + `fswrite.lib` 8 + `string.lib` 5 + `screen.lib` 1 (all four lazy) + a 9-page store block = **78 of the pool's 115 pages**, margin 37 |
 | **Source** | `src/tasks/dynamic/edit.inc`, wrapped by `edit.asm`, with `edit-store.inc` |
 
 ![the editor with a document open](img/edit.png)
@@ -29,6 +29,7 @@ to see working files, a record cache, a partial redraw and a modal prompt used f
 
 ```
 run edit notes          ← opens notes if it is there, else starts blank
+run edit notes ascii    ← new notes files start in ASCII mode (an existing file keeps its detected format)
 run edit                ← no name: usage line on the shell's screen, then exit
 ```
 
@@ -58,7 +59,7 @@ Row 24 is the status bar, in reverse video, in five fields:
 | 0-10 | the filename, space-padded — `loading...` while the file is still being read, so a long load is not mistaken for a short document |
 | 11-21 | `l:NNNN c:NN` — the cursor's line and column, taken from the **document state**, not from the kernel cursor |
 | 23-25 | `INS` / `OVR` |
-| 27-31 | **the size the file will be** — characters plus a CR+NUL per line, less the trailing blank lines the save stops before, so a blank line counts as two bytes |
+| 27-31 | **the size the file will be** — characters plus one line terminator per line (CR+NUL or ASCII LF), less the trailing blank lines the save stops before |
 | 33-39 | a short hint |
 
 Each field is rewritten in full — and space-padded — rather than cleared first: a clear
@@ -142,7 +143,7 @@ cursor stays where it is. A paste that would take the saved file past 65,535 byt
 refused **whole**: the status bar says `too big` and the document does not change. Most such
 pastes are caught before anything is inserted, because the clipboard's size is the size it
 adds. One that only goes over partway — pasted text that wraps a full line onto a new one
-costs the new line's CR+NUL as well — is taken back through the undo history. When there is
+costs the new line's terminator as well (CR+NUL, or LF for ASCII) — is taken back through the undo history. When there is
 no undo history to take it back with (the filesystem had no room for it, or the paste was
 too big for it), what fitted stays, and the bar says `truncated`.
 
@@ -170,8 +171,16 @@ document to what was last saved, and it can reach back past a save.
 
 ### Files, and what a save does about failure
 
-The document is written as CR+NUL line endings: a CR starts a new line, a NUL terminates
-the file. **A save cannot lose the previous file.** The editor measures the new image
+The editor reads both text formats used in the image. A screen-coded file (CR+NUL line
+endings, lowercase letters as screen codes `$01-$1A`, as `boot.bat` and Prolog `.pl` files
+use) stays screen-coded. A plain ASCII file (printable ASCII with LF line endings, as
+`shell.cfg`, `path.cfg` and `manual.txt` use) is converted to screen codes for editing
+and saved back as ASCII with LF line endings; the format is detected from the loaded
+bytes, not the extension, and is kept with the document across writes-as. The status
+bar's size field counts the actual terminator for the detected format.
+
+A screen-coded save uses CR+NUL line endings: a CR starts a new line, a NUL terminates
+the file. An ASCII save uses LF per line. **A save cannot lose the previous file.** The editor measures the new image
 first; if it fits the existing file it rewrites in place and NUL-fills the tail; if the
 document has *outgrown* the file it writes a temporary name, renames the old file aside,
 swaps the temporary into place, and only then drops the backup. A failure leaves the old

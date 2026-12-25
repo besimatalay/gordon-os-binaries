@@ -622,6 +622,41 @@ with `gos_thread_self`, and a child signals semaphore 1 while the parent waits. 
 exercises counting semaphore 2 and the out-of-range guards. The `gos_thread_*` and
 `gos_sem_*` declarations live in `<gos.h>`.
 
+## A larger C task: GordonChess (`grchess`)
+
+`grchess` (`src/c/grchess/`) is the port of the public-domain `cc65-Chess`
+program (Stefan Wessels; upstream `StewBC/cc65-Chess`, Unlicense — see
+`src/c/grchess/LICENSE` and `NOTICE`). It shows what the C runtime and kernel
+facilities can do together without `gfx.lib` or `stdio.lib`:
+
+- The 40x25 screen is drawn with the custom-glyph writer `kPrintGlyphAt`: each
+  chess square is a 4x3 block of 8x8 glyph cells built from deduplicated piece
+  data; labels, menus, messages and the move log use `kPrintCharAt` and
+  `kSetTextColor`. It carries no `gfx.lib` bit.
+- The board drawing/log/message code, the menu/welcome code and the board
+  logic are three **REU overlays** (`grchess.ovl`) loaded through
+  `overlay.lib`; the resident platform keeps only keyboard polling, the mouse
+  pointer and wrapper stubs, so the task fits the pool with 107 code pages plus
+  `sprite.lib` (1), `mouse.lib` (1) and `overlay.lib` (5).
+- The 1351 mouse drives an on-screen pointer made from two sprites
+  (`pointer.spr`: fill and outline) through `sprite.lib`, with the upstream
+  `PLAT_CURSOR_JUMP` cursor hook; keyboard and mouse both play. No joystick is
+  used.
+- The 128-entry undo ring lives in the task's 4 KB per-slot REU workspace and
+  is read/written with `kReuToC64`/`kReuFromC64`; the board drawing code and
+  the move engine stay resident/overlaid as above. Search runs on a 1 KB
+  alternate C stack in the idle tail of the overlay window, with the
+  overwritten overlay bytes saved to/restored from REU workspace offset 2048
+  by `_grRunSearchOnAltStack`; the normal 255-byte instance stack is too small
+  for deeper searches (measured 224/255 bytes at Very Easy).
+
+`grchess` also carries local `_gos_sys` and `grSpriteSheet` helpers
+(`src/c/grchess/gosshim.s`) so it does not link the shared `stdio.lib` runtime
+that the other C tasks carry; it uses `kPrintGlyphAt`/`kPrintCharAt` shims
+through small resident helpers. Its build entry is in `tools/tasks.json` with
+the three overlay sources in `"overlays"`. `tests/py65/grchess.py` is the focused
+test; the player guide is [grchess.md](grchess.md).
+
 ## The runtime: `src/clib/`
 
 | File | Holds | Size |
@@ -683,10 +718,10 @@ whole body, so `crt0` has no `zerobss` pass.
 
 The C text utilities (`more`, `manual`, `hex`, `grep`, `wc`, `sum`) live under `src/c/` and are built as `.com` commands through the same C toolchain.
 
-Across the <!-- BEGIN GENERATED:c.task_count -->28<!-- END GENERATED:c.task_count --> C tasks, the task binaries total
-<!-- BEGIN GENERATED:c.total_bytes -->71,703<!-- END GENERATED:c.total_bytes --> B
-(<!-- BEGIN GENERATED:c.code_bytes -->56,947<!-- END GENERATED:c.code_bytes --> B of code and
-<!-- BEGIN GENERATED:c.fixups -->3,766<!-- END GENERATED:c.fixups --> fixups).
+Across the <!-- BEGIN GENERATED:c.task_count -->29<!-- END GENERATED:c.task_count --> C tasks, the task binaries total
+<!-- BEGIN GENERATED:c.total_bytes -->105,039<!-- END GENERATED:c.total_bytes --> B
+(<!-- BEGIN GENERATED:c.code_bytes -->84,585<!-- END GENERATED:c.code_bytes --> B of code and
+<!-- BEGIN GENERATED:c.fixups -->6,486<!-- END GENERATED:c.fixups --> fixups).
 
 ## The two stacks
 
@@ -920,6 +955,7 @@ commented program under `src/c/`; the reference also shows full examples for eac
 | `csprdm2` | `.tsk` | 10 | sprite, stdio | the optimised C clone of `sprdemo`: the same sprite calls, with the update in `main`, register variables and the compact collision prefilter |
 | `covl` | `.com` | 6 | screen, overlay, stdio | `overlay.lib`: two C overlays in `covl.ovl` and `covl.ov1`, the generated `gos_ov_*` glue, busy and range refusals |
 | `cthread` | `.com` | 8 | screen, stdio | thread children: `gos_thread_spawn`/`spawn_arg`/`self`, join result, semaphores and shared globals |
+| `grchess` | `.tsk` | 108 | sprite, mouse, overlay | **GordonChess**: the cc65 Chess port in three REU overlays (board/log/messages, menu/welcome, board logic), custom 8x8 glyph cells via `kPrintGlyphAt`, 1351 pointer sprite, REU undo ring; no `gfx.lib` and no `stdio.lib` |
 
 Pool budget rows (with lazy libraries added) are all in `tools/check-pool-budget.ps1`; the
 tightest C tasks are `cgfx` at 36 pages and `cfs` at 31 of 115. The measured case study of
@@ -936,7 +972,7 @@ speed and size, is in `c-vs-assembly.md`.
 | `tools/check-pool-budget.ps1` (build) | the mask from the header plus the task's live lazy libraries fits the pool |
 | `tests/py65/c_task_load.py` | `hello` runs relocated at pages `$60` and `$70` with the same output, `argc`/`argv`, a 2-page `malloc`/`free` through `stdio.lib`; `ctsk` runs the `.tsk` path; `cgets` drives `_read` with echo, DEL and an empty line; `cstring` prints its `puts` line, string calls and every `printf` format; the deepest `printf` SP is recorded |
 | `tests/py65/c_charset.py` | the converters in the relocated `stdio.bin` image match the keyboard and the seed script, the substitute for `~`/backtick/DEL, round trips, and the keyboard tables |
-| `tests/py65/c_libmask.py` | every C demo's derived `libMask` is its expected set (every task now carries `STDIO` for the shared runtime and charset converters), and every library has a demo |
+| `tests/py65/c_libmask.py` | every C demo's derived `libMask` is its expected set (every C task carries `STDIO` for the shared runtime/charset converters except self-contained `grchess`, which carries `SPRITE`+`MOUSE`+`OVERLAY`), and every library has a demo |
 | `tests/py65/c_sprdem.py` | `csprdm1`, `csprdm2` and `sprdemo` make identical sprite calls over 120 frames: same RNG launch, colours, wall bounces and ball-ball collisions |
 | `tests/py65/c_fp.py` | `cfp` runs native `float` and `%f` against the real `fp.lib` and prints the signed arithmetic and decimal values |
 | `tests/py65/c_runtime.py` | a self-checking probe covers `puts` and `printf` through the real shared `stdio.lib`, all four buffer formatters (`%n`, truncation, NULL/size validation and `errno`), and `atoi`/`atol` |
@@ -947,6 +983,7 @@ speed and size, is in `c-vs-assembly.md`.
 | `tests/py65/c_demos.py` | executes the remaining C demos (`ctime`, `cscreen`, `cfs`, `cvol`, `cgfx`, `csid`, `cipc`, `cmouse`, `cjoy`, `cspr`, `csprm`) against Python kernel traps, checking their output and kernel-call arguments |
 | `tests/py65/c_zp.py` | the fixed `CRT_ZP` block matches the manifest's allocated layout in `csid`, `cfp` and `hello`; every task's window covers the fixed claims; `sid.lib`'s and `fp.lib`'s ranges stay clear of C symbols; a no-printf sid task uses the same fixed block |
 | `tests/py65/c_thread.py` | `cthread` spawns, joins and kills its C thread children at two pool pages, checks argument/return and `gos_thread_self`, semaphore wait/signal and guards, with a separate slot and stack per child |
+| `tests/py65/grchess.py` | `grchess` (GordonChess) renders the custom-glyph board through its overlays, plays E2-E4/E7-E5 by keyboard and by 1351 mouse pointer sprite, uses the REU undo ring and gets a Very Easy AI reply |
 | `tests/py65/gfx_string.py` | `kGfxString` leaves `dataPtr` unchanged, so the task's instance-buffer record keeps its base |
 | `tools/measure-cycles.py --max tools/cycle-ceilings.json` | the 64-byte and 196-byte zero-page window switch costs are within their ceilings |
 

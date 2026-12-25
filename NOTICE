@@ -446,6 +446,23 @@ purpose only. Anyone redistributing GordonOS commercially should remove these
 three assets and obtain their own permission from the rights holders for any
 other use.
 
+GordonChess (cc65 Chess port)
+-----------------------------
+
+`grchess.tsk` (GordonChess) is a port of the public-domain `cc65-Chess`
+project to GordonOS:
+
+  https://github.com/StewBC/cc65-Chess
+  commit 6568d72f73cff8a3f30964bcf173f361705bfb73
+
+Original program and 2014 C64 work by Stefan Wessels; 2026 engine rework by the
+upstream project (written with AI assistance as stated in its README). The
+upstream project is released into the public domain under the Unlicense; the
+engine files and piece glyphs under `src/c/grchess/` retain that licence, see
+`src/c/grchess/LICENSE`. `src/c/grchess/platGordon.c`, the overlay sources and
+the GordonOS build wiring are GordonOS's own port layer. The upstream project
+asks that new ports are mentioned; this notice records the provenance.
+
 cc65 C toolchain and runtime (GordonOS cc65 fork)
 -------------------------------------------------
 

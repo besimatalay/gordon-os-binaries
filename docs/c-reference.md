@@ -85,6 +85,7 @@ Linux/macOS `export CC65_DIR=/path/to/cc65`) or `vs64.cc65InstallDir` in
 | `python tests/py65/c_sprdem.py` | `csprdm1`/`csprdm2` vs `sprdemo`: identical sprite calls over 120 frames |
 | `python tests/py65/c_fp.py` | `cfp` native C float and `%f` against the real `fp.lib` |
 | `python tests/py65/c_thread.py` | `cthread` spawns, joins and kills C thread children at two pool pages, with argument/return `gos_thread_spawn_arg`, `gos_thread_self`, semaphore wait/signal and guard indices |
+| `python tests/py65/grchess.py` | GordonChess renders its custom-glyph board and pointer sprite, runs the menus and a two-human game by keyboard and mouse, uses its REU undo ring and gets a Very Easy AI reply |
 | `python tests/py65/gfx_string.py` | `kGfxString` preserves `dataPtr` |
 
 On Linux/macOS invoke the PowerShell scripts with `pwsh -NoProfile -File tools/...ps1`

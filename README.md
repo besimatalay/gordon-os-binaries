@@ -45,7 +45,7 @@ cc65 C on the host and compiled into the same relocatable task binary as an asse
 Every kernel entry, library call and syscall is bound, including the REU filesystem,
 graphics, sprites, SID, IPC, mouse, joystick, overlays and `fp.lib`; the runtime supplies the
 I/O hooks, heap and a hand-written 6502 `printf`. <!-- BEGIN GENERATED:c.task_count_title -->27<!-- END GENERATED:c.task_count_title --> C tasks ship in the image
-(`hello`, `cgets`, `ctsk`, `cthread`, `csprdm1`, `csprdm2` and one per library) — see the [C guide](docs/c.md) and the
+(`hello`, `cgets`, `ctsk`, `cthread`, `csprdm1`, `csprdm2`, `grchess` and one per library) — see the [C guide](docs/c.md) and the
 [complete C reference](docs/c-reference.md).
 
 ## Screenshots
@@ -63,6 +63,8 @@ what you get by following the [quick start](quickstart.binaries.md).
 | **musedit**: a tune open, the cursor on its command line | **musedit** playing: the head counts rows |
 | ![gortris](docs/img/gortris-play.png) | ![gorkanoid](docs/img/grknoid-play.png) |
 | **gortris**: three pieces landed, one falling | **gorkanoid**: a damaged wall, ball in play |
+| ![GordonChess menu](docs/img/grchess-menu.png) | ![GordonChess in play](docs/img/grchess-play.png) |
+| **GordonChess** (`grchess`): the main menu with the 1351 pointer | **GordonChess**: 1.e4 e5 on the custom-glyph board, with the move log |
 | ![gfxdemo](docs/img/gfxdemo.png) | ![spirog](docs/img/spirog.png) |
 | **gfxdemo**: a spider-web weave drawn with `kLine` | **spirog**: a hypotrochoid from an integer sine table |
 | ![sprdemo](docs/img/sprdemo.png) | ![dir *.com](docs/img/dir-com.png) |
@@ -91,6 +93,7 @@ the image:
 | [docs/gordonpaint.md](docs/gordonpaint.md) | GordonPaint: the band, the thirteen tiles, the undo ring, and how it works |
 | [docs/gortris.md](docs/gortris.md) | Tetris: the screens, the controls, the scoring tables and the hi-score editor |
 | [docs/grknoid.md](docs/grknoid.md) | Gorkanoid: the wall, the paddle, the bounce rule, lives and levels |
+| [docs/grchess.md](docs/grchess.md) | GordonChess: the menus, keyboard and 1351 mouse controls, AI levels, overlays/REU storage and the port's provenance |
 | [docs/musedit.md](docs/musedit.md) | The tune editor: every key, every command the format has, playing and saving tunes |
 | [docs/gordonbasic.md](docs/gordonbasic.md) | Gordon Basic: the language, the filesystem and the graphics commands |
 | [docs/prolog.md](docs/prolog.md) | GordonProlog: the language, every built-in, grammar rules, the keyboard and font, the memory limits, and how standard it is |
@@ -208,7 +211,7 @@ Key features:
   host and compile it into the same relocatable task binary as an assembly task;
   every kernel entry, library call and syscall is bound. Host toolchain: the
   GordonOS cc65 fork (V2.19 base, release `v2.19-gos8`, binaries report `Git d8260a3a6`); no compiler on the C64. <!-- BEGIN GENERATED:c.task_count_title -->27<!-- END GENERATED:c.task_count_title --> C tasks ship (`hello`, `cgets`,
-  `ctsk`, `cthread`, `csprdm1`, `csprdm2` and one per library). See the [C guide](docs/c.md) and the
+  `ctsk`, `cthread`, `csprdm1`, `csprdm2`, `grchess` and one per library). See the [C guide](docs/c.md) and the
   [complete C reference](docs/c-reference.md)
 - REU-accelerated context switches - each task gets its own full 256-byte
   stack, saved/restored by DMA
@@ -335,7 +338,11 @@ Key features:
   and the same keyboard-or-joystick choice, with the paddle's step accelerating from
   1 px to 3 px while a direction is held. Its music is three Compute's Gazette
   Sid Collection tunes (`katmand`/`immig`/`firstdt`, one per mode) streamed through
-  `sid.lib` from one three-page window block held for the session — see `NOTICE` for the collection credit
+  `sid.lib` from one three-page window block held for the session — see `NOTICE` for the collection credit.
+  `run grchess` is **GordonChess**, a port of the public-domain `cc65-Chess`
+  (Stefan Wessels; Unlicense): an 8×8 board drawn with custom glyph cells, three
+  REU overlays, keyboard and 1351 mouse pointer play, four AI levels, undo/redo in
+  the REU workspace — no `gfx.lib` and no `stdio.lib`; see [docs/grchess.md](docs/grchess.md)
 ## Files
 
 | File            | Size   | Purpose                                     |

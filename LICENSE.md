@@ -48,11 +48,14 @@ disassembly carries an explicit license. See `NOTICE` for details.
 `alf.pic`/`alfgs.pic` contain images of the character ALF, included
 non-commercially and claimed as fair use. See `NOTICE` for details.
 
-**cc65 C toolchain and runtime (V2.19)** — the C tasks are compiled with the
-host-side cc65 toolchain and link cc65's `none.lib` runtime library, so
-compiled C task binaries contain cc65 runtime code. cc65 is distributed under
-the zlib licence, which is permissive and GPL-2.0-compatible; the toolchain
-itself is a build prerequisite rather than part of the GordonOS source tree.
+**cc65 C toolchain and runtime (GordonOS cc65 fork)** — the C tasks are compiled with the
+host-side GordonOS cc65 fork (https://github.com/GordonOS/cc65GordonOS, pinned at
+release v2.19-gos7, commit b37fbc255; binaries report V2.19 - Git d8260a3a6) and link
+the fork's `gos.lib` runtime library (built from cc65's
+generic `none` runtime sources), so compiled C task binaries contain cc65 runtime
+code. The fork is a modified version of cc65, which is distributed under the zlib
+licence, which is permissive and GPL-2.0-compatible; the toolchain itself is a build
+prerequisite rather than part of the GordonOS source tree.
 See `NOTICE` for the licence text.
 
 ## Combined binaries and the GPL-2.0 exception

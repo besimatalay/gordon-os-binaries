@@ -13,7 +13,7 @@ GordonOS API, complete programs and rules. The appendices are part of the refere
 - [Appendix A](#appendix-a--c-keyword-reference) — every C keyword and cc65 keyword
   extension, with its exact meaning, usage and task constraint.
 - [Appendix B](#appendix-b--c-standard-library-reference) — every standard C library
-  function/type available through cc65's `none.lib` and the GordonOS runtime.
+  function/type available through the fork's `gos.lib` and the GordonOS runtime.
 - [Appendix C](#appendix-c--gordonos-library-summary) — every GordonOS library, its
   id/bit, load mode, C entry points and fixed ZP requirements.
 
@@ -64,14 +64,14 @@ from `main` exits through `SYS_EXIT` and unlocks a shared screen automatically.
 
 Run these from the repository root. `CC65_DIR` (Windows `$env:CC65_DIR='C:\tools\c64\cc65'`,
 Linux/macOS `export CC65_DIR=/path/to/cc65`) or `vs64.cc65InstallDir` in
-`.vscode/settings.json` must point at cc65 V2.19.
+`.vscode/settings.json` must point at the GordonOS cc65 toolchain (release `v2.19-gos7`, binaries report `Git d8260a3a6`; prebuilt archives are supplied via `tools/bootstrap-toolchain.ps1` / cc65GordonOS GitHub Releases).
 
 | Command | Does |
 |---|---|
 | `python tools/cc-build.py` | compile every `lang: "c"` entry in `tools/tasks.json` into `tasks-out/` |
 | `python tools/cc-build.py --only NAME` | build one C task (`NAME` is the manifest `name`) |
 | `python tools/cc-build.py --only NAME --keep` | keep the objects, maps and generated assembler in `temp/cc/NAME` |
-| `python tools/cc-build.py --selftest` | exercise the three-link fixup-derivation gate |
+| `python tools/cc-build.py --selftest` | exercise GOS container parsing and the ZP/library gates |
 | `python tools/gen-clib.py` | regenerate `src/clib/gos.s` and `src/clib/include/gordonos.h` from `gos.spec` |
 | `python tools/gen-clib.py -Check` | fail if the generated bindings are stale or an entry is unbound |
 | `tools/build-tasks.ps1` | build every assembly and C task, run the header/pool/binding gates, write `tasks-out/build.stamp` |
@@ -82,7 +82,7 @@ Linux/macOS `export CC65_DIR=/path/to/cc65`) or `vs64.cc65InstallDir` in
 | `python tests/py65/c_charset.py` | charset table and keyboard/seed mapping |
 | `python tests/py65/c_libmask.py` | derived `libMask` of every C demo, and every library has a demo |
 | `python tests/py65/c_sprdem.py` | `csprdm1`/`csprdm2` vs `sprdemo`: identical sprite calls over 120 frames |
-| `python tests/py65/c_fp.py` | `cfp` against the real `fp.lib` through the `gos_fp_*` wrappers |
+| `python tests/py65/c_fp.py` | `cfp` native C float and `%f` against the real `fp.lib` |
 | `python tests/py65/c_thread.py` | `cthread` spawns, joins and kills C thread children at two pool pages |
 | `python tests/py65/gfx_string.py` | `kGfxString` preserves `dataPtr` |
 
@@ -94,9 +94,9 @@ build stamp `build-reu.ps1` requires.
 
 ## The language subset
 
-The compiler is **cc65 V2.19** ([cc65 Users Guide](https://cc65.github.io/doc/cc65.html)) in its default `cc65` mode on the `none` target. That is
-C89 plus selected C99 features and cc65 extensions, with no floating-point types. The
-build uses `cl65 -t none -c` and links with `ld65`; source files are compiled on the host
+The compiler is the **GordonOS cc65 fork** (cc65 V2.19 base, release `v2.19-gos7`, binaries report `Git d8260a3a6`; [cc65 Users Guide](https://cc65.github.io/doc/cc65.html)) in its default `cc65` mode on the `gos` target. That is
+C89 plus selected C99 features and cc65 extensions, with native 4-byte `float`/`double` (no `long long`). The
+build uses `cl65 -t gos -c` and links with `ld65`; source files are compiled on the host
 and only the finished task binary is seeded into the REU filesystem.
 
 ### Data types and sizes
@@ -112,7 +112,7 @@ and only the finished task binary is seeded into the REU filesystem.
 | `struct`, `union` | sum of members | by-value arguments/returns only for 1, 2 or 4-byte objects |
 | arrays | element size x count | contiguous; `sizeof(array)` is a 16-bit constant |
 | `void` | - | no storage; `void *` is a generic data pointer |
-| `float`, `double` | **not available** | no keyword, no arithmetic, no `%f`; use `gos_fp_*` and `gos_float` |
+| `float`, `double` | **supported** | 4-byte `fp.lib` values (~7 digits), arithmetic/comparisons/math.h; `%f` is task-local opt-in (`float-printf`) |
 | `long long` | **not available** | 32-bit is the largest integer type |
 
 `<stdint.h>` provides `int8_t`, `uint8_t`, `int16_t`, `uint16_t`, `int32_t`, `uint32_t`.
@@ -139,7 +139,7 @@ alias of `unsigned char` (`true`/`false`); it is a typedef, not a compiler keywo
 | `if` | yes | conditional statement |
 | `int` | yes | 16-bit signed integer (the default integer type) |
 | `long` | yes | 32-bit signed integer; `long int` is the same |
-| `register` | accepted | puts the variable in the zero-page register bank (16 bytes; the task build compiles with `-Or --register-space 16`). Use it on the few hot locals; the bank is saved/restored by any called C function that itself uses register variables |
+| `register` | accepted | puts the variable in the zero-page register bank (16 bytes; the task build compiles with `-Or --register-space 16` plus the entry's `ccOpt` passes `whole-program` and `gos-stack-opt`). Use it on the few hot locals; the bank is saved/restored by any called C function that itself uses register variables |
 | `return` | yes | return from a function; `main` returns an `int` |
 | `short` | yes | 16-bit signed integer (same size as `int`) |
 | `signed` | yes | modifier; `signed char` is -128..127 |
@@ -153,8 +153,8 @@ alias of `unsigned char` (`true`/`false`); it is a typedef, not a compiler keywo
 | `void` | yes | no value; `void *` is a generic pointer; `(void)expr` discards a value |
 | `volatile` | accepted | has almost no code-generation effect in cc65; do not rely on it for hardware ordering |
 | `while` | yes | `while (condition) statement` |
-| `float` | **no** | rejected; the system float engine is `fp.lib` through `gos_fp_*` |
-| `double` | **no** | rejected; same as `float` |
+| `float` | **yes (4-byte)** | `fp.lib`-backed, ~7 decimal digits; see Floating point |
+| `double` | **yes (alias)** | same 4-byte representation and precision as `float` |
 | `long long` | **no** | not a cc65 type |
 | `inline` | yes | accepted (`static inline` functions are supported) |
 | `_Static_assert` | yes | compile-time assertion |
@@ -205,7 +205,7 @@ Notes that matter on a 6502:
 - **Logical not is `!`**; `~` is bitwise complement. C source may contain `~`, but the C64
   screen font has no glyph for it, so do not put it in a printed string.
 - **Use `x ^ 0xFF`, not `(unsigned char)~x`, when complementing a byte in a 16-bit
-  expression** such as a fixed-point carry chain: cc65 V2.19's `~` lowers to `complax`
+  expression** such as a fixed-point carry chain: cc65's `~` lowers to `complax`
   and leaves the promoted high byte set. `x ^ 0xFF` produces the byte-sized complement.
 - There is no `**` power operator; use `kMul16` / `kDiv16` or repeated multiplication.
 - `//` starts a comment in cc65's default mode; it is not integer division.
@@ -258,7 +258,7 @@ static struct point *move (struct point *p, signed char dx, signed char dy)
 them. Bit-fields are supported for `int`-sized integral types, but explicit byte/word
 layouts are safer on a small machine and match the kernel's structures. The GordonOS
 structures (`gos_file_record`, `gos_dir_entry`, `gos_file_info`, `gos_mouse`,
-`gos_sid_play`, `gos_float`) are declared in `<gordonos_extra.h>` and use the exact field
+`gos_sid_play`) are declared in `<gordonos_extra.h>` and use the exact field
 order the kernel expects; always use those types rather than re-declaring them.
 
 Example:
@@ -303,7 +303,7 @@ different startup behaviour:
 
 ### Standard C library availability
 
-cc65's `none.lib` supplies the portable C library; the GordonOS runtime replaces the hooks
+the fork's `gos.lib` supplies the portable C library; the GordonOS runtime replaces the hooks
 a task cannot inherit plus the hand-written formatting and hot-path functions listed here.
 Every supported declaration, its exact argument order, return value and GordonOS note is
 in [Appendix B](#appendix-b--c-standard-library-reference); this table is the quick
@@ -322,7 +322,7 @@ availability summary.
 
 Not provided or not connected:
 
-- **No `float`/`double` and no `math.h` floating-point functions**; use `gos_fp_*`.
+- **No `long` conversions or bitwise/modulo/shift operators on float**, and no `%e`/`%g`; `<math.h>` covers the math functions.
 - **No C file streams on the REU filesystem.** `fopen` and friends are not connected to
   GordonOS's filesystem; use the `kReu*` bindings. `stdin`/`stdout` are the keyboard and
   screen hooks.
@@ -351,9 +351,9 @@ Not provided or not connected:
 Supported flags: `-` (left justify), `+` (always sign a signed value), space (leading space
 for positive signed value), `0` (zero pad) and `#` (alternate `0x`/`0` prefix where
 applicable). Width and precision are decimal digits or `*` (taken from an `int` argument),
-and saturate at 255. The `l` modifier selects 32-bit (`long`) arguments. `%f` is not
-implemented. For a `gos_float`, format with `gos_fp_to_str(buf, &value, prec)` and
-print the resulting C string.
+and saturate at 255. The `l` modifier selects 32-bit (`long`) arguments. `%f` is
+implemented only for tasks with `"float-printf"` in `ccOpt` (task-local formatter;
+precision defaults to 6, truncated, capped at 20; flags `- + space 0`, width; no `%e`/`%g`).
 
 `printf` writes through `gos_to_screen`/`kPrintChar` and sends `\n` through `kNewline`;
 its formatter state is the task's fixed `CRT_ZP` block, saved and restored with the task's
@@ -791,7 +791,7 @@ cursor and does not touch a shadow; it blits directly on the displayed surface.
 | `void __fastcall__ kDynFree (unsigned char id);` | free a dynamically loaded task's code |
 | `unsigned char __fastcall__ kSyscall (unsigned char n);` | raw syscall dispatch; `A` = syscall number, no `X`/`kArg` setup |
 | `void __fastcall__ kLibHold (unsigned char keepMask);` | release libraries not in the mask; one-way, call last |
-| `unsigned __fastcall__ kFpCall (unsigned char opcode);` | low-level `fp.lib` entry; prefer `gos_fp_*` |
+| `unsigned __fastcall__ kFpCall (unsigned char opcode);` | low-level `fp.lib` entry; C tasks use native `float` and `<math.h>` |
 | `unsigned char kSidPlay (const gos_sid_play *cfg);` | start a tune; `sid.lib` (lazy) |
 | `void __fastcall__ kSidHush (void);` | silence the SID; `sid.lib` (lazy) |
 
@@ -806,7 +806,7 @@ this task not named there are released, and a lazy one can reload later through 
 stub but an eager one cannot be restored once its trap is installed — call it last and
 only with libraries the task is finished with. `kFpCall (opcode)` is the raw `fp.lib`
 dispatcher (`A` = opcode, returns `A` = result/error and stores failure in `gos_err`); use
-the `gos_fp_*` wrappers in normal C. `kSyscall (n)` is the raw dispatcher described under
+native C `float` and `<math.h>` in normal C. `kSyscall (n)` is the raw dispatcher described under
 [Syscalls](#syscalls).
 
 ### REU DMA and filesystem
@@ -1197,67 +1197,30 @@ calls must already be linked into the resident task so its library is in the tas
 
 ### Floating point (`fp.lib`, eager)
 
-`<gordonos_extra.h>` declares the five-byte `gos_float` and the `gos_fp_*` wrappers over
-`kFpCall`. The C header `<gordonos.h>` does not define `float`/`double`; these functions
-are the explicit interface.
+C `float` and `double` are native types backed by `fp.lib` (4-byte external EhBASIC
+values, about 7 decimal digits; `double` aliases `float`). Supported operators are
+`+ - * /`, comparisons, unary `-`/`+`/`!`, mixed int/float arithmetic, casts to/from
+`int`/`unsigned int` (16-bit values, truncating toward zero), compound assignment, `++`/`--`, `?:`,
+`&&`/`||`, arrays, structs, pointers, functions and static initializers.
+`long` conversions and bitwise/modulo/shift operators on float are rejected with a
+compile error. There is no NaN/Inf and `fp.lib` error codes are not exposed to C.
 
-| Declaration | Purpose |
-|---|---|
-| `unsigned char gos_fp_add (gos_float *r, const gos_float *a, const gos_float *b);` | `*r = a + b`; 0 or error |
-| `unsigned char gos_fp_sub (gos_float *r, const gos_float *a, const gos_float *b);` | `*r = a - b` |
-| `unsigned char gos_fp_mul (gos_float *r, const gos_float *a, const gos_float *b);` | `*r = a * b` |
-| `unsigned char gos_fp_div (gos_float *r, const gos_float *a, const gos_float *b);` | `*r = a / b` (division by zero sets `FP_ERR_DIV0`) |
-| `unsigned char gos_fp_pow (gos_float *r, const gos_float *a, const gos_float *b);` | `*r = a ** b` |
-| `unsigned char gos_fp_neg (gos_float *r, const gos_float *a);` | `*r = -a` |
-| `unsigned char gos_fp_abs (gos_float *r, const gos_float *a);` | `*r = abs(a)` |
-| `unsigned char gos_fp_int (gos_float *r, const gos_float *a);` | `*r = floor(a)` (BASIC `INT()`) |
-| `unsigned char gos_fp_sgn (gos_float *r, const gos_float *a);` | sign of `a` (`-1`, `0`, `1`) |
-| `unsigned char gos_fp_sqr (gos_float *r, const gos_float *a);` | square root |
-| `unsigned char gos_fp_exp (gos_float *r, const gos_float *a);` | exponential |
-| `unsigned char gos_fp_log (gos_float *r, const gos_float *a);` | logarithm |
-| `unsigned char gos_fp_sin (gos_float *r, const gos_float *a);` | sine |
-| `unsigned char gos_fp_cos (gos_float *r, const gos_float *a);` | cosine |
-| `unsigned char gos_fp_tan (gos_float *r, const gos_float *a);` | tangent |
-| `unsigned char gos_fp_atn (gos_float *r, const gos_float *a);` | arctangent |
-| `unsigned char gos_fp_rnd (gos_float *r, const gos_float *a);` | random value (as `fp.lib`'s `RND`) |
-| `unsigned char gos_fp_mul10 (gos_float *r, const gos_float *a);` | `*r = a * 10` |
-| `unsigned char gos_fp_div10 (gos_float *r, const gos_float *a);` | `*r = a / 10` |
-| `unsigned char gos_fp_pi (gos_float *r);` | set `*r` to pi |
-| `unsigned char gos_fp_from_int (gos_float *r, unsigned v);` | integer to float |
-| `unsigned char gos_fp_from_byte (gos_float *r, unsigned char v);` | byte to float |
-| `signed char gos_fp_cmp (const gos_float *a, const gos_float *b);` | compare; `>0`, `0`, `<0`, or `-2` on error (see `gos_err`) |
-| `unsigned char gos_fp_to_int (int *out, const gos_float *a);` | truncate toward zero to signed int |
-| `char *gos_fp_to_str (char *buf, const gos_float *a, unsigned char prec);` | decimal text with `prec` fractional digits (truncated) |
+`<math.h>` declares `fabs`, `floor`, `ceil`, `trunc`, `round`, `fmod`, `sqrt`, `exp`,
+`log`, `log10`, `pow`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `sinh`,
+`cosh`, `tanh`, plus `M_PI`, `M_E`, `M_LN2`, `M_LN10`, `M_SQRT2` and related constants.
 
-Result-writing functions return `0` on success and non-zero on error, with the detail code
-in `gos_err`; the result pointer may alias an input. A task using any `gos_fp_*` function
-needs `LIB_FP`, the `$02/$C4` zero-page window (`zpBase: "$02", zpLen: "$C4"`), and room in
-the pool budget for the eager library (8 pages). `fp.lib` reserves `$90-$C5` via its
-manifest `zpReserved`; `cc-build.py` keeps cc65's own `ZEROPAGE` variables below it.
+A task using float operators or math functions gets `LIB_FP` in its derived `libMask`
+from the compiler runtime helpers (`fphelpers.s`, `mathhelpers.s`, `math.c`) and must
+declare a window covering `$90-$C5` (`zpBase: "$02", zpLen: "$C4"`), with room for the
+eager library (8 pool pages). `cfp` is the worked example.
 
-`FP_*` opcodes for the low-level `kFpCall` are: `FP_ADD` 0x00, `FP_SUB` 0x01, `FP_MUL`
-0x02, `FP_DIV` 0x03, `FP_POW` 0x04, `FP_NEG` 0x05, `FP_ABS` 0x06, `FP_INT` 0x07, `FP_SGN`
-0x08, `FP_SQR` 0x09, `FP_EXP` 0x0A, `FP_LOG` 0x0B, `FP_SIN` 0x0C, `FP_COS` 0x0D, `FP_TAN`
-0x0E, `FP_ATN` 0x0F, `FP_RND` 0x10, `FP_CMP` 0x11, `FP_F2FX` 0x12, `FP_AYFC` 0x13,
-`FP_MUL10` 0x14, `FP_DIV10` 0x15, `FP_FLOAD` 0x16, `FP_FSTORE` 0x17, `FP_PI` 0x18,
-`FP_BYTEF` 0x19. Error codes: `FP_ERR_DIV0` 0, `FP_ERR_OVERFLOW` 1, `FP_ERR_RANGE` 2,
-`FP_ERR_CONV` 3. `gos_fp_int` mirrors `fp.lib`'s `FP_INT` (floors, like BASIC `INT()`);
-`gos_fp_to_int` returns a signed truncated-toward-zero value. Use `gos_fp_to_str` to print
-a float without `%f`:
-
-```c
-gos_float x, y;
-char buf[24];
-
-gos_fp_from_int (&x, 3);
-gos_fp_from_int (&y, 2);
-gos_fp_div (&x, &x, &y);
-printf ("3/2=%s\n", gos_fp_to_str (buf, &x, 2));
-```
-
-The `cfp` demo is the complete worked example. A task using `gos_fp_*` declares the
-`$02/$C4` zero-page window (`zpBase: "$02", zpLen: "$C4"` in `tools/tasks.json`), because
-the library's five-byte values live at `$90-$C5`.
+`printf`/`sprintf`/`snprintf` have `%f` only for tasks that add `"float-printf"` to
+`ccOpt` in `tools/tasks.json`: the build then links a task-local formatter using
+`fp_ftoa.c`. `%f` supports `- + space 0`, width and precision (default 6, truncated,
+capped at 20), clamps magnitudes to 32767 and is not reentrant; `%e`/`%g` are not
+implemented. Shared `stdio.lib` stays integer-only as the default. The old
+old pointer-based floating-point wrapper API has been removed; low-level `FP_*` opcodes for
+`kFpCall` remain documented in `lib-fp.md`.
 
 ### Types and constants summary
 
@@ -1512,8 +1475,8 @@ bodies carry real high-byte fixups.
   `gos_sys (SYS_YIELD)` or block with `kWaitKey`.
 - Join or kill every C thread child before `main` returns; thread children share code pages
   and globals with the parent.
-- Use `gos_fp_*` and `gos_float` for floating-point work; use `printf`/`gos_fp_to_str`
-  for decimal output.
+- Use native `float`/`double` and `<math.h>` for floating-point work; use `%f` with
+  `"float-printf"` in `ccOpt` for decimal output.
 - Let the linker derive `libMask`; declare the right `kind` (`.com`/`.tsk`), `dataSize`,
   `zpBase`/`zpLen` and `"args": true` (only when `main` takes arguments) in `tools/tasks.json`.
 - Remember the `.com`/`.tsk` difference: `.com` shares the shell screen and is run by its
@@ -1525,7 +1488,7 @@ bodies carry real high-byte fixups.
 
 **Do not**
 
-- Do not use `float` or `double`, `%f` or `long long`; they are not in cc65.
+- Do not use `long long`; it is not in cc65. `%f` requires `"float-printf"` in `ccOpt` and has no `%e`/`%g`.
 - Do not pass or return structs/unions larger than 4 bytes by value; pass pointers.
 - Do not recurse deeply or keep large arrays on the stack.
 - Do not rely on `volatile` for hardware ordering or obscure side effects; cc65 mostly
@@ -1551,7 +1514,7 @@ bodies carry real high-byte fixups.
 
 This appendix is the complete list of the C keywords and cc65 keyword-like extensions
 available to a GordonOS C task: what each one means, how to write it, and the cc65 or
-GordonOS constraint that applies. The compiler is cc65 V2.19 in its default `cc65` mode;
+GordonOS constraint that applies. The compiler is the GordonOS cc65 fork (cc65 V2.19 base, release `v2.19-gos7`, binaries report `Git d8260a3a6`) in its default `cc65` mode;
 ordinary C89/C99 code compiles in that mode, with the differences noted below. See the
 summary table under [The language subset](#keywords) for a one-line index.
 
@@ -1560,7 +1523,7 @@ summary table under [The language subset](#keywords) for a one-line index.
 | Keyword | What it does | How to use it | GordonOS / cc65 notes |
 |---|---|---|---|
 | `auto` | Declares a variable with automatic storage duration. It is the default storage class for a local variable, so `auto` is never required. | `auto int n;` inside a block is the same as `int n;`. | Locals live on the C **software stack** (the instance buffer, or the child's own 128-byte stack in a thread). They are recreated on every call and are not visible to other tasks. |
-| `extern` | Declares an object or function defined elsewhere; it allocates no storage and emits no definition. | `extern unsigned char gos_err;` or `extern int helper (int);` | Used for symbols from another `.c` file of the same task, or for runtime symbols such as `gos_err`. The definition must exist in one linked file or in the runtime/none.lib. |
+| `extern` | Declares an object or function defined elsewhere; it allocates no storage and emits no definition. | `extern unsigned char gos_err;` or `extern int helper (int);` | Used for symbols from another `.c` file of the same task, or for runtime symbols such as `gos_err`. The definition must exist in one linked file or in the runtime/gos.lib. |
 | `register` | Requests that a local be kept in a CPU register. | `register unsigned char i;` | **Enabled in the task build**: every C source is compiled with `-Or --register-space 16`, so up to 16 bytes of the function's hottest top-level locals live in the zero-page register bank (`src/clib/zeropage.s`). Declarations in interior blocks silently stay `auto`; a function using registers pays a save/restore prologue and epilogue. See `c-vs-assembly.md`. |
 | `static` | At file scope: gives the symbol internal linkage (not visible to other translation units). At block scope: gives the local static storage duration — it keeps its value between calls and is zeroed once at task startup. | `static unsigned char count;` at file scope; `static unsigned char calls;` inside a function. Also `static inline` for a local header helper. | Static storage is in the task image's BSS/DATA and is **shared by all thread children** of the task. It is not reentrant and is not per-instance; the task itself is single-instance. |
 | `typedef` | Creates an alias for an existing type; it declares no object and adds no runtime code. | `typedef unsigned char byte;` then `byte b;`; `typedef struct { unsigned x; unsigned char y; } point;` | Use `typedef` for the structures declared in `<gordonos_extra.h>` rather than re-declaring their layouts. |
@@ -1578,8 +1541,8 @@ summary table under [The language subset](#keywords) for a one-line index.
 | `long` | Signed 32-bit integer; `long int` is the same. | `long total = 100000L;` | 32-bit arithmetic pulls in cc65's 32-bit helper routines (about 1.5 KB of code). Use `unsigned long` only where the range really needs it. There is no 64-bit type: `long long` is not available. |
 | `unsigned` | Modifies an integer type to unsigned. `unsigned int` is 16-bit; `unsigned long` is 32-bit; `unsigned char` is 0..255. | `unsigned count;`, `unsigned char byte;`, `unsigned long addr;` | Unsigned division/modulo is cheaper than signed on 6502; prefer unsigned loop counters and byte arithmetic where negative values are not needed. |
 | `signed` | Modifies a type to signed. `signed char` is -128..127; `signed int` is the same as `int`. | `signed char delta;` | Plain `char` is unsigned on cc65, so `signed char` is the way to declare a byte that holds -128..127. |
-| `float` | Floating-point type. | — | **Not supported by cc65.** There is no `float` arithmetic and no `%f`. Use `gos_float` and the `gos_fp_*` functions over `fp.lib`; format with `gos_fp_to_str`. |
-| `double` | Double-precision floating-point type. | — | **Not supported**, for the same reason as `float`. |
+| `float` | 4-byte floating-point type. | — | Supported via `fp.lib` (about 7 decimal digits); arithmetic, comparisons, `<math.h>`, `%f` opt-in via `float-printf`. |
+| `double` | Floating-point type. | — | Alias of `float` (same 4-byte representation and precision). |
 | `void` | The absence of a type/value. `void f(void)` declares no parameters and no result; `void *` is the generic data pointer. | `void clear (void);`, `void *p;`, `void *memcpy (...)` | A `void *` converts to and from any object pointer without a cast. cc65 also allows an **initialized `void` object** as an assembler-compatible byte block: `void cmd = { (char)3, (unsigned)0x2000 };`; take its address as `void *` and `sizeof` to get the block length (see A.6). |
 | `_Bool` | C99 boolean type. | — | In cc65's `<stdbool.h>` `bool` is a macro for `_Bool`, and `_Bool` is a **typedef of `unsigned char`**, not a compiler keyword. Include `<stdbool.h>` and use `bool`, `true` (1), `false` (0). |
 | `const` | Says an object or the object reached through a pointer is read-only through that lvalue. The compiler can place initialized `const` data in RODATA; casts can defeat the check. | `const char *message = "hi";`, `void f (const unsigned char *buf);` | String literals are read-only; do not write through a pointer to them. A `const` variable is still ordinary memory if it has static storage; do not rely on it being placed in a particular segment unless the build/map shows it. |
@@ -1617,7 +1580,7 @@ summary table under [The language subset](#keywords) for a one-line index.
 | `_Alignof` | C11 alignment query operator. | — | **Not supported.** The 6502 has byte-addressed objects; there is no portable alignment query needed by the task runtime. |
 | `_Atomic` | C11 atomic type qualifier. | — | **Not supported.** GordonOS synchronization uses the kernel's task/syscall boundaries, `gos_sys (SYS_YIELD)`, IPC channels, or the thread join/kill protocol. There is no C11 atomic library on the task. |
 | `_Generic` | C11 type-generic selection macro. | — | **Not supported** by cc65. Use ordinary functions or explicit casts when different types need different helpers. |
-| `_Complex`, `_Imaginary` | C99 complex/imaginary types. | — | **Not supported** (there is no floating point in cc65 either). Use `gos_fp_*` if real-valued math is needed. |
+| `_Complex`, `_Imaginary` | C99 complex/imaginary types. | — | **Not supported**. Use native `float`/`double` and `<math.h>` for real-valued math. |
 
 ### A.5 cc65 keyword-like extensions
 
@@ -1634,7 +1597,7 @@ summary table under [The language subset](#keywords) for a one-line index.
 | binary constants `0b...` | Binary integer literals (C++14/GCC extension). | `unsigned char mask = 0b10101010;` | Accepted in the default cc65 mode; disabled by `--standard`. |
 | `\e` escape | ASCII escape character (0x1B) in a character/string literal. | `char esc = '\e';` | Accepted as a GCC extension; 0x1B has no C64 glyph and maps to `?` on screen. |
 | initialized `void` variables | Raw assembler-compatible data block: `void name = { ... };`. | `void table = { (char)1, (unsigned)0x2000 };` then `(const void *)&table` and `sizeof table`. | cc65 extension; useful for interfacing with assembly/data tables. It cannot be used as a value; take its address. |
-| `__attribute__` / pragmas | cc65 supports `#pragma` directives (optimization, charmap, section names, register variables, warnings, wrapped calls). | `#pragma optimize(push, on);` ... `#pragma optimize(pop);` | Every task source is compiled with `-O -Oi -Os -Or --register-space 16`: `register` variables are enabled and the register bank is 16 bytes, so a `#pragma register-vars` is not needed. See the [cc65 Users Guide](https://cc65.github.io/doc/cc65.html) for the full pragma list. |
+| `__attribute__` / pragmas | cc65 supports `#pragma` directives (optimization, charmap, section names, register variables, warnings, wrapped calls). | `#pragma optimize(push, on);` ... `#pragma optimize(pop);` | Every task source is compiled with `-O -Oi -Os -Or --register-space 16` plus its `ccOpt` passes (`whole-program`, `gos-stack-opt` by default): `register` variables are enabled and the register bank is 16 bytes, so a `#pragma register-vars` is not needed. See the [cc65 Users Guide](https://cc65.github.io/doc/cc65.html) for the full pragma list. |
 
 ### A.6 Keyword usage quick examples
 
@@ -1681,7 +1644,7 @@ unsigned char checksum (const char *s)
 
 ## Appendix B — C standard library reference
 
-The task links `src/clib/clib.lib` followed by cc65's `none.lib` (and both again so the
+The task links `src/clib/clib.lib` followed by the fork's `gos.lib` (and both again so the
 two libraries can resolve each other). Everything below is available in the default
 `cc65`/`none` build unless marked otherwise. The GordonOS runtime replaces the functions
 marked **GordonOS**; all other functions are cc65's portable implementations. Remember
@@ -1801,7 +1764,7 @@ The **small output family is GordonOS's hand-written 6502 formatter**:
 `printf` and `puts` are the shared `stdio.lib` entries; `sprintf`, `snprintf`, `vsprintf`
 and `vsnprintf` are task-local archive members. The size of the format
 support is in [printf and formatting](#printf-and-formatting). The other stream functions
-come from cc65's `none.lib`; `stdin`, `stdout` and `stderr` are the runtime hooks, not C64
+come from the fork's `gos.lib`; `stdin`, `stdout` and `stderr` are the runtime hooks, not C64
 KERNAL file streams.
 
 | Declaration | What it does and how to call it |
@@ -1819,8 +1782,8 @@ KERNAL file streams.
 | `char *fgets (char *buf, size_t size, FILE *f);` | Read at most `size - 1` characters into `buf`, stopping after a newline; appends NUL; returns `buf` or `NULL` at end of input. `fgets` is the tested keyboard input path (`cgets`). |
 | `int ungetc (int c, FILE *f);` | Push one character back onto a stream so the next read returns it. |
 | `char *gets (char *s);` | Read a line without a size bound. **Avoid**; use `fgets` with a buffer size. |
-| `int fprintf (FILE *f, const char *fmt, ...);` / `int vfprintf (FILE *f, const char *fmt, va_list ap);` / `int vprintf (const char *fmt, va_list ap);` | cc65's stream formatter functions from `none.lib`; they are not the small GordonOS formatter. Prefer `printf`/`sprintf` in a task. |
-| `int scanf (const char *fmt, ...);` / `int fscanf (...)`; / `int sscanf (const char *s, const char *fmt, ...);` / `vscanf` / `vfscanf` / `vsscanf` | cc65's scanner family from `none.lib`; `sscanf` scans memory, the others scan streams/`stdin` (`_read`). They are not needed for the line-editor model; `fgets` plus `strtol`/`sscanf` on the buffer is easier to control. |
+| `int fprintf (FILE *f, const char *fmt, ...);` / `int vfprintf (FILE *f, const char *fmt, va_list ap);` / `int vprintf (const char *fmt, va_list ap);` | cc65's stream formatter functions in `gos.lib`; they are not the small GordonOS formatter. Prefer `printf`/`sprintf` in a task. |
+| `int scanf (const char *fmt, ...);` / `int fscanf (...)`; / `int sscanf (const char *s, const char *fmt, ...);` / `vscanf` / `vfscanf` / `vsscanf` | cc65's scanner family in `gos.lib`; `sscanf` scans memory, the others scan streams/`stdin` (`_read`). They are not needed for the line-editor model; `fgets` plus `strtol`/`sscanf` on the buffer is easier to control. |
 | `FILE *fopen (const char *name, const char *mode);` / `FILE *freopen (...)`; / `FILE *fdopen (int fd, const char *mode);` / `int fileno (FILE *f);` / `int fclose (FILE *f);` | C file streams (`fdopen`/`fileno` are cc65/Unix extensions). **Not connected to the REU filesystem**; use `kReuOpen`/`kReuReadAt`/`kReuWriteAt`/`kReuSave`/`kReuLoad`. |
 | `size_t fread (void *buf, size_t size, size_t count, FILE *f);` / `int fseek (...)`; / `long ftell (FILE *f);` / `void rewind (FILE *f);` / `int fgetpos (...)`; / `int fsetpos (...)`; | File-stream operations; not connected to the REU FS. (`kReuReadAt`/`kReuWriteAt` take an explicit position.) |
 | `void clearerr (FILE *f);` / `int feof (FILE *f);` / `int ferror (FILE *f);` / `int fflush (FILE *f);` | Stream status functions; only meaningful for a `FILE` from the cc65 stream layer. |
@@ -1875,7 +1838,7 @@ int sum (int count, ...)
 | `<errno.h>` | `errno` is a macro for the 16-bit `extern int __errno`; `__oserror` is the 8-bit OS code. Codes: `ENOENT` 1, `ENOMEM` 2, `EACCES` 3, `ENODEV` 4, `EMFILE` 5, `EBUSY` 6, `EINVAL` 7, `ENOSPC` 8, `EEXIST` 9, `EAGAIN` 10, `EIO` 11, `EINTR` 12, `ENOSYS` 13, `ESPIPE` 14, `ERANGE` 15, `EBADF` 16, `ENOEXEC` 17, `EUNKNOWN` 18. `__osmaperrno`, `__seterrno`, `__directerrno` and `__mappederrno` are cc65's helpers; the GordonOS bindings report failures in `gos_err` instead. |
 | `<inttypes.h>` | Includes `<stdint.h>`; `imaxabs`, `strtoimax`, `strtoumax`; `PRI*` printf macros (`PRId16` `"d"`, `PRId32` `"ld"`, `PRIu32` `"lu"`, `PRIxPTR` `"x"`, ...) and `SCN*` scanf macros. `intmax_t` is 32-bit `long`. |
 | `<iso646.h>` | Alternative operator spellings: `and` `&&`, `and_eq` `&=`, `bitand` `&`, `bitor` `|`, `compl` `~`, `not` `!`, `not_eq` `!=`, `or` `||`, `or_eq` `|=`, `xor` `^`, `xor_eq` `^=`. |
-| `<setjmp.h>` | `jmp_buf` is `char[5]`; `setjmp(buf)` (macro for `__setjmp`) saves the call site and returns 0; `longjmp(buf, value)` restores it and returns non-zero `value` from `setjmp`. Available from `none.lib`, but use it only within the same task and only while the saved stack frame is still alive — never across a task switch, a thread boundary, or a kernel blocking call that may resume in another context. |
+| `<setjmp.h>` | `jmp_buf` is `char[5]`; `setjmp(buf)` (macro for `__setjmp`) saves the call site and returns 0; `longjmp(buf, value)` restores it and returns non-zero `value` from `setjmp`. Available from `gos.lib`, but use it only within the same task and only while the saved stack frame is still alive — never across a task switch, a thread boundary, or a kernel blocking call that may resume in another context. |
 | `<signal.h>` | `signal(sig, handler)` installs a `void __fastcall__ handler(int)` for `SIGABRT` 0, `SIGFPE` 1, `SIGILL` 2, `SIGINT` 3, `SIGSEGV` 4 or `SIGTERM` 5; returns the previous handler or `SIG_ERR`; `raise(sig)` calls the handler in software. `SIG_DFL` and `SIG_IGN` are the predefined `__sig_dfl` and `__sig_ign` handlers (also declared in the header). There are no asynchronous C64 hardware signals here; `abort` uses `SIGABRT`. |
 | `<locale.h>` | `setlocale(category, locale)` and `localeconv()`; the C locale is the only one in a task (`LC_ALL`/`LC_COLLATE`/`LC_CTYPE`/`LC_MONETARY`/`LC_NUMERIC`/`LC_TIME` constants and `struct lconv`). |
 | `<time.h>` | The header declares `time_t`/`clock_t` (32-bit), `struct tm`, `asctime`, `clock`, `ctime`, `gmtime`, `localtime`, `mktime`, `strftime`, `time`, `tzset`, and the POSIX `clock_getres`/`clock_gettime`/`clock_settime`/`timespec` extensions. cc65's `none`-target time/clock hooks are **not wired** to the C64 TOD clock or the GordonOS scheduler, so `time()`/`clock()`/`clock_gettime()` do not give the machine time. Use `kGetTime`, `kSetTime` and `kPrintTime` for the real clock; `asctime`/`ctime`/`gmtime`/`localtime`/`mktime`/`strftime`/`tzset` can format a `time_t`/`struct tm` value you supply if it links, but the system time does not come from them. |
@@ -1903,7 +1866,7 @@ and do not manipulate its `libMask` or `kArg` block by hand.
 | `time.lib` | 0 / `$0001` | lazy | `kPrintTime` | — | [time.lib](#memory-math-and-time) |
 | `fswrite.lib` | 1 / `$0002` | lazy | `kReuFormat`, `kReuSave`, `kReuDelete`, `kReuRename`, `kReuCreate`, `kReuWriteAt` | — | [REU filesystem](#reu-dma-and-filesystem) |
 | `gfx.lib` | 2 / `$0004` | eager | `kPlot`, `kLine`, `kBox`, `kFillBox`, `kCircle`, `kEllipse`, `kFloodFill`, `kGetPixel`, `kClearBitmap`, `kSetGfxColor`, `kGfxChar`, `kGfxString`, `kFillMatrix` | — | [Graphics](#graphics-gfxlib-eager) |
-| `fp.lib` | 3 / `$0008` | eager | `kFpCall` (and the `gos_fp_*` wrappers) | `$90-$C5` | [Floating point](#floating-point-fplib-eager) |
+| `fp.lib` | 3 / `$0008` | eager | `kFpCall` (native C float uses compiler helpers) | `$90-$C5` | [Floating point](#floating-point-fplib-eager) |
 | `string.lib` | 4 / `$0010` | lazy | `kReadString`, `kStrlen`, `kSkipSpaces`, `kHexDigit`, `kNibbleToHex` | — | [Strings](#strings-and-byte-formatting) |
 | `sid.lib` | 5 / `$0020` | lazy | `kSidPlay`, `kSidHush` | `$02-$0A` | [SID](#mouse-joystick-sid-ipc-and-overlays) |
 | `ipc.lib` | 6 / `$0040` | lazy | `kIpcPost`, `kIpcPick` | — | [IPC](#mouse-joystick-sid-ipc-and-overlays) |

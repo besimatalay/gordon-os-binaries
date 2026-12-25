@@ -446,16 +446,21 @@ purpose only. Anyone redistributing GordonOS commercially should remove these
 three assets and obtain their own permission from the rights holders for any
 other use.
 
-cc65 C toolchain and runtime (V2.19)
-------------------------------------
+cc65 C toolchain and runtime (GordonOS cc65 fork)
+-------------------------------------------------
 
-The C tasks are compiled by the host-side cc65 toolchain ([cc65](https://cc65.github.io))
-and link the cc65 `none.lib` runtime library, so compiled C task binaries in the
-REU image contain cc65 runtime code. cc65 is distributed under the zlib licence, which
-is permissive and GPL-2.0-compatible. The toolchain itself is a build prerequisite,
-not part of the GordonOS source tree.
+The C tasks are compiled by the GordonOS cc65 fork
+(https://github.com/GordonOS/cc65GordonOS, pinned at release v2.19-gos7,
+commit b37fbc2556e3a08dbdd2e9651e5f0137656263f4; binaries report
+V2.19 - Git d8260a3a6) and link the fork's `gos.lib` runtime
+library (built from cc65's generic `none` runtime sources), so compiled C task
+binaries in the REU image contain cc65 runtime code. The fork is a modified version
+of cc65, which is distributed under the zlib licence; the licence is permissive and
+GPL-2.0-compatible. The toolchain itself is a build prerequisite, not part of the
+GordonOS source tree.
 
 Original cc65 project: https://github.com/cc65/cc65
+GordonOS cc65 fork: https://github.com/GordonOS/cc65GordonOS
 
 zlib licence:
 

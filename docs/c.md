@@ -14,29 +14,31 @@ sprite-demo case study and cc65 optimisation guidance, see `c-vs-assembly.md`.
 
 ## What C is supported
 
-The compiler is **cc65 V2.19** ([cc65 Users Guide](https://cc65.github.io/doc/cc65.html)) in its default `cc65` mode (`cl65 -t none`): C89 plus selected
+The compiler is the **GordonOS cc65 fork** ([GordonOS/cc65GordonOS](https://github.com/GordonOS/cc65GordonOS), pinned at release `v2.19-gos7`, binaries report `V2.19 - Git d8260a3a6`, based on **cc65 V2.19**; [cc65 Users Guide](https://cc65.github.io/doc/cc65.html)) in its default `cc65` mode with the `gos` target (`cl65 -t gos`): C89 plus selected
 C99 features and cc65 extensions. Ordinary cc65 C compiles into the same relocatable task
 binary as an assembly task.
 
 - **Integers**: `char`/`unsigned char` (8-bit; plain `char` is unsigned by default),
   `short`/`int`/`unsigned` (16-bit), `long`/`unsigned long` (32-bit); all pointers are
   16-bit. `<stdint.h>`, `<stddef.h>`, `<limits.h>` and `<stdbool.h>` are available.
-- **No `float`/`double`**: cc65 has no floating-point types. Use `gos_float` and the
-  `gos_fp_*` functions over `fp.lib`; format decimal output with `gos_fp_to_str`.
+- **Floating point**: native `float` and `double` are supported (both 4-byte EhBASIC
+  values from `fp.lib`, about 7 decimal digits; see [Floating point](#floating-point-native-float-and-double)).
+  Use `<math.h>` for the usual math functions and opt a task into `%f` with
+  `"float-printf"` in its `ccOpt` list.
 - **Structs, unions, enums, arrays, bit-fields**: supported; passing/returning a struct or
   union **by value** works only for 1, 2 or 4-byte sizes — pass larger ones by pointer.
 - **Control flow and functions**: `if`/`else`, `while`, `do`/`while`, `for`, `switch`,
   `break`, `continue`, `goto`, function pointers, `static`, `const`, `typedef`,
   `#define`, variadic functions and inline `asm` are available. `inline` and
   `_Static_assert` are accepted; `_Bool` is a typedef via `<stdbool.h>`, not a keyword.
-- **Standard library**: cc65's `none.lib` supplies `<string.h>`, `<ctype.h>`, `<stdlib.h>`,
+- **Standard library**: the fork's `gos.lib` (built from cc65's `none` runtime sources) supplies `<string.h>`, `<ctype.h>`, `<stdlib.h>`,
   `<stdarg.h>`, `<stdio.h>` and the rest of the portable C library. GordonOS supplies the
   hand-written 6502 `printf` and buffer formatters (`sprintf`, `snprintf`, `vsprintf`,
   `vsnprintf`), `puts`, `atoi`/`atol`, the `_write`/`_read` hooks, and `malloc`/`free` over
   `kMalloc`/`kFree`.
-- **Not available**: `float`, `double`, `long long`, `%f`, C file streams on the REU
-  filesystem (use `kReu*`), and cc65's C64-target headers (`c64.h`, `conio.h`, `cbm.h`, ...);
-  use the GordonOS bindings instead.
+- **Not available**: `long long`, `%e`/`%g`, floating-point `long` conversions, C file
+  streams on the REU filesystem (use `kReu*`), and the C64-target headers (removed from the
+  fork; `conio.h`, `cbm.h`, ...); use the GordonOS bindings instead.
 
 See [c-reference.md](c-reference.md) for the complete language and API reference.
 
@@ -64,8 +66,8 @@ Use a unique file stem for every source in the task: `cc-build.py` names objects
 stem, and a `.c` and a `.s` with the same stem collide (cl65 also writes a `.s` intermediate
 beside the C source). Keep global labels unique across the linked `.c`/`.s` files; C sees an
 assembly label with a leading underscore (`_my_hook` is C's `my_hook`). Assembly sources
-take part in the same three-link relocation pass as the task, so their absolute high bytes
-are recorded in the task's fixup table automatically.
+take part in the same GOS relocation pass as the task, so their absolute high bytes are
+recorded in the task's fixup table automatically.
 
 **Headers (`.h`).** A header is included by the C preprocessor, not compiled on its own, so
 it is **not** listed in `extraSources` and does not get a manifest entry. Put the header in
@@ -149,22 +151,28 @@ with `"lang": "c"` is built by `tools/cc-build.py` (inside `tools/build-tasks.ps
 of the KickAssembler pipeline, and goes through the same header check, pool budget check and
 REU seeding as every other task.
 
-cc65 V2.19 is found from `CC65_DIR` (or `CC65_BIN`) or `vs64.cc65InstallDir` in
-`.vscode/settings.json`. Set it once:
+The GordonOS cc65 fork (https://github.com/GordonOS/cc65GordonOS, pinned at release
+`v2.19-gos7`, binaries report `V2.19 - Git d8260a3a6`) is supplied as prebuilt Linux x64 and Windows x64 archives in its GitHub
+Releases (the macOS x64/arm64 jobs are built by the release workflow when available); run `pwsh -NoProfile
+-File tools/bootstrap-toolchain.ps1` to download and extract the pinned archive for the
+host platform into `.tools/cc65` (no fork clone or host compiler needed), or extract a
+release archive manually. On a host with no published archive, `-FromSource` builds the
+pinned source archive with `make`/`gcc`. The toolchain is found from `CC65_DIR`
+(or `CC65_BIN`) or `vs64.cc65InstallDir` in `.vscode/settings.json`. Set it once:
 
-- **VS Code**: put `"vs64.cc65InstallDir": "C:/tools/c64/cc65"` (Windows) or the path on
-  your machine (for example `/opt/cc65`) in `.vscode/settings.json`.
-  `tools/toolpaths.ps1` and `tools/cc-build.py` read the same key.
-- **Shell, Windows**: `$env:CC65_DIR='C:\tools\c64\cc65'`
-- **Shell, Linux/macOS**: `export CC65_DIR=/path/to/cc65` (the directory holding `cl65` or
-  `bin/cl65`)
+- **VS Code**: put `"vs64.cc65InstallDir": "C:/tools/c64/cc65"` (Windows) or the path to
+  your fork build tree on your machine (for example `~/tools/cc65GordonOS`) in
+  `.vscode/settings.json`. `tools/toolpaths.ps1` and `tools/cc-build.py` read the same key.
+- **Shell, Windows**: `$env:CC65_DIR='C:\tools\c64\cc65\bin'`
+- **Shell, Linux/macOS**: `export CC65_DIR=/path/to/cc65GordonOS/bin` (the directory
+  holding `cl65` or `bin/cl65`)
 
-The folder must also carry `none.lib` where `tools/cc-build.py` looks for it:
-`<dir>/lib/none.lib` or `<dir>/../lib/none.lib`. Debian/Ubuntu's `cc65` package keeps it
-in `/usr/share/cc65/lib`, so a path of `/usr/bin` fails with `none.lib not found beside
-/usr/bin` — build cc65 V2.19 from source into e.g. `~/tools/cc65` (the CI route) or make a
-shim folder with `bin/` symlinks and `lib/none.lib` pointing at the package's copy
-(quick-start.md → *cc65 on Linux*).
+The folder must carry `lib/gos.lib` and `cfg/gos.cfg` where `tools/cc-build.py` and
+`ld65 -t gos` look for them (`<dir>/lib/gos.lib` or `<dir>/../lib/gos.lib`, and
+`cfg/gos.cfg` beside `bin/`). The upstream cc65 V2.19 tag and Debian/Ubuntu's `cc65`
+package have neither the `gos` target nor `gos.lib`: use the prebuilt release archive
+via `tools/bootstrap-toolchain.ps1` or extract one manually; only toolchain development
+needs the fork clone (`make bin lib`, or `bootstrap-toolchain.ps1 -FromSource`).
 
 ```
 python tools/cc-build.py                 # every C task in tools/tasks.json
@@ -181,18 +189,24 @@ REU"** runs the same chain (kernel → *Build dynamic tasks* including the C tas
 REU*), so a C change is compiled and seeded into the REU image by that flow. The plain
 *Build & Launch with REU* flow uses the existing image and does not rebuild tasks. On Linux
 and macOS the same PowerShell scripts run under `pwsh`; CI (`build.yml`) builds the pinned
-cc65 source tarball into `.tools/cc65`.
+GordonOS cc65 fork archive into `.tools/cc65`.
 
 Every C source — task sources, the runtime in `src/clib/` and C overlay sources — is
-compiled with the same optimisation flags, held in `CC_OPT` in `tools/cc-build.py`:
-`-O -Oi -Os -Or --register-space 16`. `-O -Oi` runs the optimizer and inlines the helpers
-it can, `-Os` inlines the standard functions, `-Or` honours the `register` storage class
+compiled with the shared optimisation flags in `CC_OPT` in `tools/cc-build.py` plus the
+per-entry `ccOpt` list from `tools/tasks.json` (all current C entries use
+`["whole-program", "gos-stack-opt"]`). The shared flags are
+`-O -Oi -Os -Or --register-space 16`: `-O -Oi` runs the optimizer and inlines the helpers
+it can, `-Os` inlines the standard functions, `-Or` honours the `register` storage class,
 and `--register-space 16` gives the zero-page register bank 16 bytes (the task's declared
-ZP window must cover cc65's fixed ZP plus that bank; the build checks the footprint). The
-default build, `tools/build-tasks.ps1` and the F5 *fresh REU* flow all go through
-`tools/cc-build.py`, so they all use the same flags.
+ZP window must cover cc65's fixed ZP plus that bank; the build checks the footprint).
+The fork's two allowlisted per-task options are `whole-program` (drop unreferenced
+static data from the translation unit) and `gos-stack-opt` (shorten redundant fastcall
+parameter stack reloads); `cc-build.py --whole-program`/`--gos-stack-opt` force-add one
+for experiments, and unknown `ccOpt` names fail the build. The default build,
+`tools/build-tasks.ps1` and the F5 *fresh REU* flow all go through
+`tools/cc-build.py`, so they all use the same per-task flags.
 
-Each build also writes `tasks-out/<name>.lbl` — the base link's label list, used by the py65
+Each build also writes `tasks-out/<name>.lbl` — the link's label list, used by the py65
 tests to call a runtime routine by name.
 
 ## From source to task binary
@@ -201,31 +215,39 @@ tests to call a runtime routine by name.
    source), `extraSources`, `origin`, `fsName`, `kind` (`com`, `tsk`, or `lib` for a
    C-built library), `dataSize`, `zpBase`/`zpLen`, `args` (only when `main` takes
    arguments), and optional `libraries`, `rerunnable` and `notEvictable`.
-2. `cl65 -t none -c` each source (`.com` gets `-DGOS_COM=1`; `"args": true` gets
+2. `cl65 -t gos -c` each source (`.com` gets `-DGOS_COM=1`; `"args": true` gets
    `-DGOS_ARGS=1`); assemble every runtime module and each shim as its own object. The
    generated `libc.s` supplies the absolute C-name aliases for the shared runtime entries.
-3. Link with `ld65` three times using a generated config, at `origin + 256`, `+$100` and
-   `+$200`, each producing the raw body. The config places the fixed `CRT_ZP` block at the
-   layout address from `crtZpReserved` and keeps task-private `ZEROPAGE` in a free run of
-   the task window; it puts `ZEROPAGE/STARTUP/LOWCODE/ONCE/CODE/RODATA/DATA/BSS` in the
-   order `none.cfg` uses, with `fill = yes`, and the body is trimmed to the map's highest
-   segment end.
-4. Diff the base and shift images: every byte that moved by `+1` is a fixup. The check link
-   must be `+2` at exactly those bytes and equal everywhere else — `derive_fixups` refuses
-   anything else (`--selftest` exercises the refusals).
-5. Derive the header's `libMask` from the map's *Imports list*: a binding the program
-   references names its library through the spec (including the C-name aliases in
-   `libc.spec`), and the bits are ORed in. A manifest `libraries` list, where present, is
-   checked against it.
-6. Write `tasks-out/<name>.bin`: the 256-byte header (magic, flags, origin, code size = body
-   length, data size, `zpBase`/`zpLen`, `libMask`, name, fixup count/offset, `TASK_ABI`), the
-   body, the fixup table and the `$FFFF` sentinel.
-7. A `kind: "lib"`, `lang: "c"` entry builds a shared library instead: its `source` and
+3. Link with `ld65 -t gos` and the fork's static `cfg/gos.cfg` (the config places the
+   fixed `CRT_ZP` block at the layout address from `crtZpReserved` and keeps task-private
+   `ZEROPAGE` in a free run of the task window; `FILES { %O: format = gos; }` selects the
+   GOS output format). The header metadata is passed as `-D` symbols (`__GOS_HDR_*`) and
+   ld65 evaluates every expression at the base layout and at `+$100`/`+$200` page shifts,
+   writing the 256-byte header (magic, flags, origin, code size, data size,
+   `zpBase`/`zpLen`, `libMask`, name, fixup count/offset, `TASK_ABI`), the body trimmed to
+   the highest segment end, the high-byte fixup table and the `$FFFF` sentinel directly.
+4. A first provisional link settles the linked libraries and the ZP footprint; derive the
+   header's `libMask` from the map's *Imports list* (a binding the program references names
+   its library through the spec, including the C-name aliases in `libc.spec`, and the bits
+   are ORed in; a manifest `libraries` list, where present, is checked against it). If the
+   final ZP free run or `libMask` differs from the provisional values, link once more with
+   the final layout and mask.
+5. Copy the direct ld65 output to `tasks-out/<name>.bin` and its label list to
+   `tasks-out/<name>.lbl`.
+6. A `kind: "lib"`, `lang: "c"` entry builds a shared library instead: its `source` and
    `extraSources` plus `zeropage.s`, `fmtvars.s` and `gos.s` are linked with a generated
    `.word` entry table (`entries`, in kernel call-row order) prepended to the body at
-   `origin + 256`; the same three-link pass derives its fixups, `DATA`/`BSS` are refused,
-   and the normal library header (`libMask` 0, `dataSize` 0, name) is written. A C library
-   with `zpReserved` receives its allocated range from the same fixed-ZP layout.
+   `origin + 256`; the same GOS output format writes its header and fixups, `DATA`/`BSS`
+   are refused, and the normal library header (`libMask` 0, `dataSize` 0, name) is
+   written. A C library with `zpReserved` receives its allocated range from the same
+   fixed-ZP layout.
+7. C overlays use `cfg/gos-ovl.cfg` and the same GOS output writer: each overlay is
+   linked at its window address (`__GOS_OVL_START__`/`__GOS_OVL_SIZE__`), with resident
+   task symbols in the body range exported relative to the memory area's
+   `__OVL_START__` so the GOS writer shifts them while fixed kernel/ZP/library symbols
+   stay absolute. `tools/cc-build.py` extracts the body and fixup table from the GOS
+   container, refuses writable DATA/BSS, checks the entry at the window start, and packs
+   the overlay files and build stamp.
 
 ### Task modes and header flags in C
 
@@ -284,8 +306,8 @@ needs to bring its screen back after another task took the display.
 Build one, both or the whole tree, then seed the REU image:
 
 ```bash
-# Windows: $env:CC65_DIR='C:\tools\c64\cc65'   (or set vs64.cc65InstallDir once)
-# Linux/macOS: export CC65_DIR=/path/to/cc65   (or set vs64.cc65InstallDir once)
+# Windows: $env:CC65_DIR='C:\tools\c64\cc65\bin'   (or set vs64.cc65InstallDir once)
+# Linux/macOS: export CC65_DIR=/path/to/cc65GordonOS/bin   (or set vs64.cc65InstallDir once)
 python tools/cc-build.py --only hello        # compile the .com only
 python tools/cc-build.py --only ctsk         # compile the .tsk only
 python tools/cc-build.py                     # every C task
@@ -576,8 +598,9 @@ worker and kills it. The `gos_thread_*` declarations live in `<gos.h>`.
 | `conv_common.s` | shared screen-code name conversion loop behind `_gos_scr1`/`_gos_scr2`; the shared `kCrtScrCommon` entry | in `stdio.lib` (lib 14) |
 | `stdio.lib` | lib 14, lazy: `printf.s`, `puts.s`, `heap.s`, `charset.s`, `gossys.s`, `conv_common.s` and the fixed `CRT_ZP` runtime — built by `cc-build.py` from the `stdio` manifest entry | <!-- BEGIN GENERATED:stdio.summary_shared -->1,530 B shared (6 pool pages)<!-- END GENERATED:stdio.summary_shared --> |
 | `atoi.s` | `atoi` and `atol`: one 32-bit wrapping decimal parser | 203 B code; linked when called |
-| `fp.s` | `gos_fp_*` over `kFpCall` (five-byte `gos_float`), shared helpers in one member and each wrapper in its own | 232 B helpers plus the wrappers called; linked by `cfp` |
-| `fpstr.s` | `gos_fp_to_str` decimal formatter | 415 B code + 8 B table + 24 B BSS + 2 B ZP |
+| `fphelpers.s` | compiler runtime helpers over `kFpCall`: arithmetic, comparisons, int conversions, unary negation | task-local archive member linked when float operators/conversions are used (brings `LIB_FP`) |
+| `mathhelpers.s` / `math.c` | `<math.h>` functions (`sqrt`, `exp`, `log`, `sin`, `cos`, `tan`, `atan`, `fabs`, `floor`, `pow`, and C-level `ceil`, `trunc`, `round`, `fmod`, `log10`, `asin`, `acos`, `atan2`, `sinh`, `cosh`, `tanh`) | task-local members, linked only when a math function is called |
+| `fp_ftoa.c` | task-local `%f` decimal helper (4-byte float to text) | linked only with `"float-printf"` tasks |
 | `errno.c` | portable bridge to cc65's `_directerrno` for the buffer formatter error paths | 13 B code; linked with `sprintf.s` |
 | `gos.s` | **generated** from `gos.spec`: the absolute aliases | 0 B for the aliases |
 | `libc.s` | **generated** from `libc.spec`: absolute C-name aliases for all shared runtime entries (`_printf`, `_puts`, `_malloc`, `_free`, `_gos_to_screen`, `_gos_to_ascii`, `_gos_sys`, `_gos_scr_common`) | 0 B for the aliases |
@@ -589,17 +612,17 @@ worker and kills it. The `gos_thread_*` declarations live in `<gos.h>`.
 | `include/gos.h` | hand-written runtime declarations: `gos_sys`, `gos_to_screen`/`gos_to_ascii`, `gos_data`, `gos_args`, `gos_argc`/`gos_argv`, `gos_thread_*` | - |
 | `include/gordonos_extra.h` | hand-written structs, constants and prototypes the generated header needs, including the `gos_ov_*` overlay helpers | — |
 
-cc65's `none.lib` is the libc: `string.h`, `ctype.h`, `stdlib.h` (`strtol`, `rand`, `qsort`,
+The fork's `gos.lib` (built from cc65's `none` runtime sources) is the libc: `string.h`, `ctype.h`, `stdlib.h` (`strtol`, `rand`, `qsort`,
 ...), `putchar`, `fgets`, `getchar` and the rest work unchanged. The runtime replaces the
 `_write`/`_read` hooks, `malloc`/`free` (cc65's heap needs a linker `HEAP` area a task has no
 room for), `crt0`/`initmainargs`, `printf`, `puts`, `malloc`/`free`, the buffer formatter
-family (`sprintf`, `snprintf`, `vsprintf`, `vsnprintf`), `atoi`/`atol`, and the `fp.lib`
-wrappers (`fp.s`, `fpstr.s`). `printf`, `puts` and `malloc`/`free` are the shared entries
-of `stdio.lib` (`src/clib/printf.s`, `puts.s`, `heap.s`, `charset.s`, `gossys.s` and
-`conv_common.s`), bound through the generated `libc.s` aliases; the buffer formatters, `atoi`/`atol` and the
-`fp.lib` wrappers are task-local archive members. The replacements implement cc65's call
-and return semantics, including `snprintf`'s truncation and `errno` checks, `%n`, 32-bit
-`atoi`/`atol` wrapping, and the `gos_err`/failure results of the `gos_fp_*` wrappers.
+family (`sprintf`, `snprintf`, `vsprintf`, `vsnprintf`), `atoi`/`atol`, and the
+native float/math runtime helpers. `printf`, `puts` and `malloc`/`free` are the shared
+entries of `stdio.lib` (`src/clib/printf.s`, `puts.s`, `heap.s`, `charset.s`, `gossys.s`
+and `conv_common.s`), bound through the generated `libc.s` aliases; the buffer formatters,
+`atoi`/`atol`, `fphelpers.s`, `mathhelpers.s`/`math.c` and `fp_ftoa.c` are task-local
+archive members. The replacements implement cc65's call and return semantics, including
+`snprintf`'s truncation and `errno` checks, `%n`, and 32-bit `atoi`/`atol` wrapping.
 
 The task-local runtime and shims are in one archive (`clib.lib`), so a program pays only
 for what it reaches; `libc.s` provides the absolute symbols that route the shared
@@ -612,9 +635,9 @@ whole body, so `crt0` has no `zerobss` pass.
 The C text utilities (`more`, `manual`, `hex`, `grep`, `wc`, `sum`) live under `src/c/` and are built as `.com` commands through the same C toolchain.
 
 Across the <!-- BEGIN GENERATED:c.task_count -->28<!-- END GENERATED:c.task_count --> C tasks, the task binaries total
-<!-- BEGIN GENERATED:c.total_bytes -->71,965<!-- END GENERATED:c.total_bytes --> B
-(<!-- BEGIN GENERATED:c.code_bytes -->57,079<!-- END GENERATED:c.code_bytes --> B of code and
-<!-- BEGIN GENERATED:c.fixups -->3,831<!-- END GENERATED:c.fixups --> fixups).
+<!-- BEGIN GENERATED:c.total_bytes -->71,360<!-- END GENERATED:c.total_bytes --> B
+(<!-- BEGIN GENERATED:c.code_bytes -->56,782<!-- END GENERATED:c.code_bytes --> B of code and
+<!-- BEGIN GENERATED:c.fixups -->3,677<!-- END GENERATED:c.fixups --> fixups).
 
 ## The two stacks
 
@@ -671,7 +694,7 @@ stubs that are not table entries (`kSprite*`, `kSpriteV*`, `kOv*`, `kSid*`, `kIp
 `kLibHold`, `kJoyCall`, `kMouseCall`), the <!-- BEGIN GENERATED:lib.call_entries -->73<!-- END GENERATED:lib.call_entries --> library call rows and the 12 syscalls.
 
 **`src/clib/gos.spec` has a row for every one of the <!-- BEGIN GENERATED:gos.entries -->131<!-- END GENERATED:gos.entries --> kernel entries and 12 syscalls:
-<!-- BEGIN GENERATED:gos.alias -->26<!-- END GENERATED:gos.alias --> `alias`, <!-- BEGIN GENERATED:gos.shim -->97<!-- END GENERATED:gos.shim --> `shim`, <!-- BEGIN GENERATED:gos.unbound -->8<!-- END GENERATED:gos.unbound --> `unbound` (`kCrtPrintf`, `kCrtPuts`, `kCrtMalloc`, `kCrtFree`,
+<!-- BEGIN GENERATED:gos.alias -->25<!-- END GENERATED:gos.alias --> `alias`, <!-- BEGIN GENERATED:gos.shim -->98<!-- END GENERATED:gos.shim --> `shim`, <!-- BEGIN GENERATED:gos.unbound -->8<!-- END GENERATED:gos.unbound --> `unbound` (`kCrtPrintf`, `kCrtPuts`, `kCrtMalloc`, `kCrtFree`,
 `kCrtToScreen`, `kCrtToAscii`, `kCrtSys`, `kCrtScrCommon`, bound to `printf`, `puts`,
 `malloc`, `free`, `gos_to_screen`, `gos_to_ascii`, `gos_sys` and `_gos_scr_common` by
 `src/clib/libc.spec`).** An `alias` is an absolute symbol (`.export _kPrintChar :=
@@ -693,8 +716,8 @@ Conventions at the boundary:
 - **`kArg` blocks**: for calls that take a block (`kReuToC64`, `kSetTime`, `kAllocScreen`, the
   `*Call` selectors), the generated prototype takes the C values and the shim lays them into
   `kArg` in the kernel's order. `gordonos_extra.h` declares the hand-written structs and
-  `gos_file_info`, `gos_dir_entry`, `gos_mouse`, `gos_sid_play`, `gos_float`,
-  `gos_fp_*`, the `JOY_*`/`MOUSE_*`/`OV_*`/`SPR_*`/`FP_*` constants, `gos_err` and the
+  `gos_file_info`, `gos_dir_entry`, `gos_mouse`, `gos_sid_play`, the
+  `JOY_*`/`MOUSE_*`/`OV_*`/`SPR_*`/`FP_*` constants, `gos_err` and the
   kernel data addresses (`GOS_REU_*`, `GOS_FRAME_COUNT`); `include/gos.h` declares the
   runtime's own `gos_sys`, `gos_to_screen`/`gos_to_ascii`, `gos_data`, `gos_args` and
   `gos_argc`/`gos_argv`.
@@ -746,120 +769,52 @@ each keeps its own formatter loop so `printf` pays no buffer dispatch cost.
 (`$0A7F`): `malloc` rounds a non-zero size of at most 64 pages up to whole pool pages and
 calls the resident `kMalloc`; `free` ignores `NULL` and calls `kFree`, whose pointer carries
 its own page count. `atoi` and `atol` remain one hand-written 32-bit decimal parser in
-`atoi.s`. `%f` is not implemented: cc65 has no `float` type. For an `fp.lib` value,
-`gos_fp_to_str (buf, &value, prec)` in `fpstr.s` formats it as decimal with `prec`
-fractional digits (truncated, not rounded); `cfp` uses it to print its results.
+`atoi.s`.
 
-## Floating point: `gos_float` and `gos_fp_*`
+## Floating point: native `float` and `double`
 
-cc65 has no `float` or `double` type, so GordonOS exposes `fp.lib` through an explicit
-five-byte value type and a set of functions. Include `<gordonos.h>` (it pulls in
-`<gordonos_extra.h>`, which declares everything here) and declare:
+The fork implements native C `float` and `double` on top of `fp.lib`. Both types are
+4 bytes and alias the same EhBASIC external format (`[exp, signed m1, m2, m3]`, about 24
+bits of mantissa or 7 decimal digits); `double` gives no extra precision. Supported:
+literals (positive and negative), locals/globals/static initializers, arrays, structs
+and pointers, `+ - * /`, comparisons, unary `-`/`+`/`!`, mixed int/float arithmetic,
+casts to/from `int`/`unsigned int` (16-bit values, truncating toward zero; `unsigned int` covers 0..65535), compound assignment
+(`+= -= *= /=`), `++`/`--`, `?:`, `&&`/`||`, function arguments and return values, and
+`sizeof(float) == sizeof(double) == 4`.
 
-```c
-gos_float a, b, r;
-char buf[24];                      /* room for sign, 5 digits, '.', precision, NUL */
-```
+Restrictions and semantics:
+- No `long`/`unsigned long` conversions (compile-time diagnostic), and bitwise operators,
+  shifts and `%` on float operands are rejected.
+- `fp.lib` has no NaN/Inf; overflow/divide-by-zero/domain errors are not reported to C
+  (results after an error are undefined). Do not divide by zero.
+- `(int)` conversion uses `fp.lib`'s 16-bit fixed conversion, so values are limited to
+  the 16-bit range; `FP_F2FX` range errors are ignored.
 
-`gos_float` is `typedef struct { unsigned char b[5]; } gos_float;` — the five internal
-bytes of `fp.lib`'s `fac1`. It is a value you pass by pointer; operations write their
-result through the first argument. A task that uses any `gos_fp_*` function pulls in
-`LIB_FP` (eager, 8 pool pages) and must declare the fp library's zero-page window in its
-manifest entry:
+A task using float operators or math functions automatically gets `LIB_FP` in its derived
+`libMask` (the helper archive members import `_gos_kFpCall`) and must declare a ZP window
+covering `$90-$C5` (`cfp` uses `zpBase: "$02", zpLen: "$C4"`); the eager library costs 8
+pool pages. `<math.h>` provides `fabs`, `floor`, `ceil`, `trunc`, `round`, `fmod`,
+`sqrt`, `exp`, `log`, `log10`, `pow`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`,
+`atan2`, `sinh`, `cosh`, `tanh`, plus `M_PI` and related constants. The compiler runtime
+helpers live in `fphelpers.s` (arithmetic/comparisons/conversions), `mathhelpers.s` and
+`math.c`; `fp_ftoa.c` is the `%f` helper. The old pointer-based floating-point wrapper API has been removed.
+
+### `%f` formatting (task-local, opt-in)
+
+Shared `stdio.lib`'s `printf` stays integer-only by default. Add `"float-printf"` to a
+task's `ccOpt` list in `tools/tasks.json` to compile a task-local `printf`/`sprintf` with
+`%f` support (using `fp_ftoa.c`):
 
 ```json
-{ "name": "cfp", "source": "src/c/cfp.c", "origin": "$5000", "fsName": "cfp.com",
-  "kind": "com", "lang": "c", "dataSize": 128, "zpBase": "$02", "zpLen": "$C4" }
+{ "name": "cfp", "ccOpt": ["whole-program", "gos-stack-opt", "float-printf"] }
 ```
 
-`zpBase`/`zpLen` must be `$02/$C4` (196 bytes) because `fp.lib`'s `fac1`/`fac2`/sign scratch
-live at `$AC`/`$B3`/`$B8` inside that window; the scheduler preserves the declared window
-across task switches.
-
-### Operations
-
-All result-writing operations return **`0` on success and non-zero on error**; on failure
-`gos_err` holds the `fp.lib` error code (`FP_ERR_DIV0` 0, `FP_ERR_OVERFLOW` 1,
-`FP_ERR_RANGE` 2, `FP_ERR_CONV` 3). The result pointer may be the same as an input pointer.
-
-| Operation | Call | Meaning |
-|---|---|---|
-| create from integer | `gos_fp_from_int (&r, v)` | unsigned `v` to float; for a negative, make it positive then `gos_fp_neg` |
-| create from byte | `gos_fp_from_byte (&r, v)` | byte to float |
-| constant | `gos_fp_pi (&r)` | `r = pi` |
-| arithmetic | `gos_fp_add (&r, &a, &b)` | `r = a + b` |
-| | `gos_fp_sub (&r, &a, &b)` | `r = a - b` |
-| | `gos_fp_mul (&r, &a, &b)` | `r = a * b` |
-| | `gos_fp_div (&r, &a, &b)` | `r = a / b` (divide by zero → `FP_ERR_DIV0`) |
-| | `gos_fp_pow (&r, &a, &b)` | `r = a ** b` |
-| unary | `gos_fp_neg (&r, &a)` | `-a` |
-| | `gos_fp_abs (&r, &a)` | `abs(a)` |
-| | `gos_fp_int (&r, &a)` | floor (BASIC `INT()`; rounds toward -infinity) |
-| | `gos_fp_sgn (&r, &a)` | -1, 0 or +1 |
-| | `gos_fp_sqr/exp/log/sin/cos/tan/atn/rnd (&r, &a)` | sqrt, exp, ln, sin/cos/tan in radians, atan, random |
-| | `gos_fp_mul10 (&r, &a)` / `gos_fp_div10 (&r, &a)` | `*10` / `/10` |
-| compare | `gos_fp_cmp (&a, &b)` | signed char: `>0` if `a > b`, `0` equal, `<0` if `a < b`; returns `-2` on error (check `gos_err`) |
-| to int | `gos_fp_to_int (&iv, &a)` | signed 16-bit `int`, **truncated toward zero** |
-| to text | `gos_fp_to_str (buf, &a, prec)` | decimal text with `prec` fractional digits (truncated, not rounded); returns `buf` |
-
-`gos_fp_int` is the library's floor (`FP_INT`); `gos_fp_to_int` first takes `ABS` so a
-negative value truncates toward zero instead of being rounded down. There is no
-`printf("%f")`; always print the string from `gos_fp_to_str` (its buffer needs room for a
-leading `-`, up to five integer digits, `.`, `prec` digits and the NUL terminator — for
-example 24 bytes handles `prec <= 15` on 16-bit values).
-
-### Complete `gos_float` example
-
-This is the body of `src/c/cfp.c`; run `cfp` at the shell. It shows conversion, arithmetic,
-`pi`, negation, signed integer conversion and comparison:
-
-```c
-#include <stdio.h>
-#include <gordonos.h>
-
-int main (void)
-{
-    gos_float a, b, r, pi;
-    char buf[24];
-    int iv;
-
-    printf ("cfp: fp.lib from C\n");
-    if (gos_fp_from_int (&a, 3) || gos_fp_from_int (&b, 2)) {
-        printf ("from_int failed err=%u\n", (unsigned)gos_err);
-        return 1;
-    }
-    if (gos_fp_add (&r, &a, &b)) {
-        printf ("add failed err=%u\n", (unsigned)gos_err);
-        return 1;
-    }
-    printf ("3+2=%s\n", gos_fp_to_str (buf, &r, 2));       /* 5.00 */
-    if (gos_fp_mul (&r, &a, &b) == 0) {
-        printf ("3*2=%s\n", gos_fp_to_str (buf, &r, 2));   /* 6.00 */
-    }
-    if (gos_fp_div (&r, &a, &b) == 0) {
-        printf ("3/2=%s\n", gos_fp_to_str (buf, &r, 2));   /* 1.50 */
-    }
-    if (gos_fp_sub (&r, &b, &a) == 0) {
-        printf ("2-3=%s\n", gos_fp_to_str (buf, &r, 2));   /* -1.00 */
-    }
-    if (gos_fp_pi (&pi) == 0) {
-        printf ("pi=%s\n", gos_fp_to_str (buf, &pi, 5));   /* 3.14159 */
-        gos_fp_neg (&r, &pi);
-        if (gos_fp_to_int (&iv, &r) == 0) {
-            printf ("-pi trunc=%d\n", iv);                   /* -3 */
-        }
-    }
-    if (gos_fp_cmp (&a, &b) > 0) {
-        printf ("cmp(3,2) > 0\n");
-    }
-    printf ("cfp: done\n");
-    return 0;
-}
-```
-
-For error handling, check the return value first and print `gos_err` when it is non-zero;
-for example `gos_fp_div (&r, &a, &b)` with `b = 0` returns non-zero and `gos_err` is
-`FP_ERR_DIV0`. The `cfp` demo and `tests/py65/c_fp.py` exercise every operation above.
+`%f` consumes a 4-byte float vararg, supports flags `- + space 0`, width and precision
+(default 6, truncated rather than rounded, capped at 20), and `%e`/`%g` are not implemented.
+Formatting clamps values to 32767 and uses a static buffer (the formatter state is
+non-reentrant, like the shared formatter). A task without `"float-printf"` does not
+interpret `%f` and does not pay `LIB_FP` for formatting alone. `cfp` and
+`tests/py65/c_float.py` exercise arithmetic, math, casts and `%f`.
 
 ## The charset: ASCII inside, screen codes at the edge
 
@@ -905,7 +860,7 @@ commented program under `src/c/`; the reference also shows full examples for eac
 | `cfs` | `.com` | 14 | screen, fsread, fswrite, stdio | the REU filesystem: REU DMA, save/load/rename/create/open, read/write, dir page |
 | `cvol` | `.com` | 3 | screen, stdio | `kDynLoad`, `kSyscall`, `kLibHold` |
 | `cgfx` | `.tsk` | 5 | gfx, stdio | `gfx.lib`: plot/line/box/circle/fill/string on a bitmap surface |
-| `cfp` | `.com` | 9 | screen, fp, stdio | `fp.lib` through `gos_fp_*` over the `$90-$C5` window, printed decimal via `gos_fp_to_str` |
+| `cfp` | `.com` | 15 | screen, fp, stdio | native `float` arithmetic over `fp.lib` and task-local `%f` formatting (`float-printf`) |
 | `csid` | `.com` | 5 | screen, sid, stdio | `sid.lib`: find and load a tune from the REU FS, then `kSidPlay` |
 | `cipc` | `.com` | 4 | screen, ipc, stdio | `ipc.lib`: post/pick across a channel |
 | `cmouse` | `.com` | 3 | screen, mouse, stdio | `mouse.lib` via `kMouseCall` |
@@ -934,8 +889,9 @@ speed and size, is in `c-vs-assembly.md`.
 | `tests/py65/c_charset.py` | the converters in the relocated `stdio.bin` image match the keyboard and the seed script, the substitute for `~`/backtick/DEL, round trips, and the keyboard tables |
 | `tests/py65/c_libmask.py` | every C demo's derived `libMask` is its expected set (every task now carries `STDIO` for the shared runtime and charset converters), and every library has a demo |
 | `tests/py65/c_sprdem.py` | `csprdm1`, `csprdm2` and `sprdemo` make identical sprite calls over 120 frames: same RNG launch, colours, wall bounces and ball-ball collisions |
-| `tests/py65/c_fp.py` | `cfp` runs against the real `fp.lib` and prints the signed arithmetic and decimal values from `gos_fp_to_str` |
-| `tests/py65/c_runtime.py` | a self-checking probe covers `puts` and `printf` through the real shared `stdio.lib`, all four buffer formatters (`%n`, truncation, NULL/size validation and `errno`), `atoi`/`atol`, every `gos_fp_*` wrapper and `gos_fp_to_str` against the real `fp.lib` |
+| `tests/py65/c_fp.py` | `cfp` runs native `float` and `%f` against the real `fp.lib` and prints the signed arithmetic and decimal values |
+| `tests/py65/c_runtime.py` | a self-checking probe covers `puts` and `printf` through the real shared `stdio.lib`, all four buffer formatters (`%n`, truncation, NULL/size validation and `errno`), and `atoi`/`atol` |
+| `tests/py65/c_float.py` | native float literals, arithmetic, comparisons, conversions, aggregates, functions, `<math.h>` and task-local `%f` (`printf`/`sprintf`/`snprintf`) against the real `fp.lib` |
 | `tests/py65/c_overlay.py` | `covl` runs its compiled C overlays at two pool pages through `overlay.lib`, checks the stamps, fixups, busy/range refusals and the wrong-stamp init failure |
 | `tests/py65/c_fsres.py` | the filesystem shims whose result tail changed (plus `kReuLoad`/`kReuFindFile`) return 0/1 with `gos_err`, convert names to screen codes and copy read/dir/find outputs back, on both success and failure |
 | `tests/py65/textutils.py` | executes the C text utilities over a virtual REU filesystem and checks their output and paging |
@@ -956,7 +912,7 @@ relocated entry table, and reports the deepest SP reached.
 **Do**
 
 - Write ordinary cc65 C; include `<gordonos.h>` (or `<gos.h>`) for the kernel API.
-- Use `gos_fp_*` and `gos_float` for floating point, and `gos_fp_to_str` for decimal text.
+- Use native `float`/`double`, `<math.h>` and `%f` (with `"float-printf"` in `ccOpt`) for floating point.
 - Keep calls shallow and locals small; put big buffers in `malloc`/`kMalloc` (128-byte
   instance buffers are shared through the 704-byte instance heap).
 - Check return values and `gos_err` on failure.
@@ -969,7 +925,7 @@ relocated entry table, and reports the deepest SP reached.
 
 **Do not**
 
-- Use `float`, `double`, `long long` or `%f`; they are not in cc65.
+- Use `long long`; it is not in cc65. `%f` needs `"float-printf"` in `ccOpt` and has no `%e`/`%g`.
 - Pass or return structs/unions larger than 4 bytes by value; pass pointers.
 - Recurse deeply: the hardware stack is 247 bytes from SP = `$F7`.
 - Expect `fopen`/stdio file streams to reach the REU filesystem; use `kReu*`.
@@ -984,14 +940,13 @@ The complete do/don't list, with the reasons, is in [c-reference.md](c-reference
 
 ## Limits and non-goals
 
-- **No `float`/`double`.** cc65 has none. `fp.lib` is the system's float engine and is
-  reachable from C as `gos_float` (a five-byte struct) through `gos_fp_from_int`, `gos_fp_add`,
-  `gos_fp_sub`, `gos_fp_mul`, `gos_fp_div`, `gos_fp_cmp`, `gos_fp_to_int` and the rest of the
-  `FP_*` wrappers; a task that uses them carries the `LIB_FP` bit (and the 8 eager pages).
-  `gos_fp_to_int` returns a signed 16-bit `int` truncated toward zero (it takes `FP_ABS`
-  first because `FP_F2FX` rounds negative values down); `gos_fp_int` is the library's
-  `FP_INT`, which floors like BASIC `INT()`. `gos_fp_to_str` formats a `gos_float` into a
-  decimal buffer with the requested number of fractional digits (truncated).
+- **Floating point limits.** Native `float`/`double` are 4-byte `fp.lib` values with about
+  7 decimal digits; `long` conversions and bitwise/modulo/shift operators on float are
+  rejected, overflow/divide-by-zero/domain errors are not surfaced, and `(int)` uses the
+  16-bit `FP_F2FX` conversion. `%f` is opt-in per task (`"float-printf"` in `ccOpt`),
+  truncated (not rounded), capped at 20 fractional digits and clamps magnitudes to 32767;
+  `%e`/`%g` are not implemented. A float task carries `LIB_FP` (8 eager pages) and needs
+  the `$90-$C5` ZP window.
 - **The hardware stack is 247 bytes** from SP = `$F7`; the kernel's IRQ and syscall frames share
   it. No deep recursion.
 - **A C task is single-instance.** Its globals and statics live in the image, so pool eviction

@@ -206,8 +206,8 @@ Key features:
   pixel across the full bitmap
 - **C task development** - write a task in ordinary cc65 C on the
   host and compile it into the same relocatable task binary as an assembly task;
-  every kernel entry, library call and syscall is bound. Host toolchain: cc65
-  V2.19 (no compiler on the C64). <!-- BEGIN GENERATED:c.task_count_title -->27<!-- END GENERATED:c.task_count_title --> C tasks ship (`hello`, `cgets`,
+  every kernel entry, library call and syscall is bound. Host toolchain: the
+  GordonOS cc65 fork (V2.19 base, release `v2.19-gos7`, binaries report `Git d8260a3a6`); no compiler on the C64. <!-- BEGIN GENERATED:c.task_count_title -->27<!-- END GENERATED:c.task_count_title --> C tasks ship (`hello`, `cgets`,
   `ctsk`, `cthread`, `csprdm1`, `csprdm2` and one per library). See the [C guide](docs/c.md) and the
   [complete C reference](docs/c-reference.md)
 - REU-accelerated context switches - each task gets its own full 256-byte

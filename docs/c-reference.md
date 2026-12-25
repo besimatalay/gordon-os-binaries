@@ -84,7 +84,7 @@ Linux/macOS `export CC65_DIR=/path/to/cc65`) or `vs64.cc65InstallDir` in
 | `python tests/py65/c_libmask.py` | derived `libMask` of every C demo, and every library has a demo |
 | `python tests/py65/c_sprdem.py` | `csprdm1`/`csprdm2` vs `sprdemo`: identical sprite calls over 120 frames |
 | `python tests/py65/c_fp.py` | `cfp` native C float and `%f` against the real `fp.lib` |
-| `python tests/py65/c_thread.py` | `cthread` spawns, joins and kills C thread children at two pool pages |
+| `python tests/py65/c_thread.py` | `cthread` spawns, joins and kills C thread children at two pool pages, with argument/return `gos_thread_spawn_arg`, `gos_thread_self`, semaphore wait/signal and guard indices |
 | `python tests/py65/gfx_string.py` | `kGfxString` preserves `dataPtr` |
 
 On Linux/macOS invoke the PowerShell scripts with `pwsh -NoProfile -File tools/...ps1`
@@ -440,15 +440,17 @@ X argument, use a tiny assembly wrapper or inline `asm` that loads `X` before th
 | `SYS_THREADSPAWN` | 12 | spawn a thread child sharing the parent's code |
 | `SYS_SLEEP` | 13 | sleep for a number of ticks (blocks, yields) |
 
-For thread children prefer `gos_thread_spawn` / `gos_thread_join` / `gos_thread_kill`
-below: they manage the per-child C stack, entry trampoline and slot reap that raw
-`SYS_THREADSPAWN` does not. An X-argument syscall (for example `SYS_SEMWAIT`) needs a
-small assembly wrapper because the C dispatcher takes only the number:
+For thread children prefer `gos_thread_spawn` / `gos_thread_spawn_arg` /
+`gos_thread_join` / `gos_thread_kill` below: they manage the per-child C stack, entry
+trampoline, argument/result and slot reap that raw `SYS_THREADSPAWN` does not. For
+semaphores use `gos_sem_init` / `gos_sem_wait` / `gos_sem_signal`, which supply the `X`
+index and guard indices 1-3 (0 is the screen lock). An arbitrary X-argument syscall still
+needs a small assembly wrapper because the C dispatcher takes only the number:
 
 ```asm
-; void __fastcall__ sem_wait (unsigned char index)
+; void __fastcall__ sem_wait_raw (unsigned char index)
 ; A = index on entry; kSyscall expects the syscall number in A and the index in X.
-_sem_wait:
+_sem_wait_raw:
     tax
     lda #10                 ; SYS_SEMWAIT
     jmp _kSyscall           ; returns to the C caller after the syscall
@@ -474,9 +476,14 @@ gos_sys (SYS_SLEEP);
 | `unsigned char *gos_data (void);` | the task's instance buffer (`dataPtr`); not available in a thread child |
 | `void gos_args (void);` | rebuild `gos_argc`/`gos_argv` from the current command line (linked with `"args": true`) |
 | `extern unsigned char gos_err;` | detail code of the last failing FS/loader/library call (`0` after success) |
-| `int __fastcall__ gos_thread_spawn (void (*fn)(void));` | spawn a C thread child; returns handle `0..3` or `-1`; `GOS_THREAD_MAX` is 4 |
-| `void __fastcall__ gos_thread_join (unsigned char handle);` | wait for the child to return, then kill/reap its slot and free the handle |
+| `int __fastcall__ gos_thread_spawn (void (*fn)(void));` | spawn a `void fn(void)` C thread child; returns handle `0..3` or `-1`; `GOS_THREAD_MAX` is 4 |
+| `int __fastcall__ gos_thread_spawn_arg (int (*fn)(void *), void *arg);` | spawn an `int fn(void *p)` child with one pointer argument; join returns its 16-bit result |
+| `int __fastcall__ gos_thread_join (unsigned char handle);` | wait for the child to return, then kill/reap its slot and free the handle; returns the `spawn_arg` result or `0` for `spawn`/invalid handles |
 | `void __fastcall__ gos_thread_kill (unsigned char handle);` | kill the child early and free the handle |
+| `int __fastcall__ gos_thread_self (void);` | return the calling child's handle (`0..3`), or `-1` in the parent |
+| `void __fastcall__ gos_sem_init (unsigned char index, unsigned char count);` | initialise semaphore `index` (1-3) to `count` (0-255) and clear its owner; index 0/out-of-range ignored |
+| `void __fastcall__ gos_sem_wait (unsigned char index);` | wait/yield until one slot is acquired on semaphore `index` (1-3) |
+| `void __fastcall__ gos_sem_signal (unsigned char index);` | release one slot on semaphore `index` (1-3); count caps at 255 |
 
 **ASCII and screen codes.** `gos_to_screen (c)` maps an ASCII byte to the C64 screen code
 the kernel prints; `gos_to_ascii (sc)` is the reverse and returns 0 when the screen code has
@@ -512,11 +519,28 @@ static void worker (void)
     /* return normally: the stub marks the child finished and exits it */
 }
 
+static int worker_arg (void *p)
+{
+    return *(unsigned char *)p + 121;    /* 16-bit result returned by join */
+}
+
 int h = gos_thread_spawn (worker);
 if (h >= 0) {
-    gos_thread_join ((unsigned char)h);   /* waits, then reaps the child slot */
+    int r = gos_thread_join ((unsigned char)h);   /* waits, reaps; r is 0 for void */
+}
+gos_sem_init (1, 0);
+h = gos_thread_spawn_arg (worker_arg, &limit);
+if (h >= 0) {
+    gos_sem_wait (1);                    /* blocked until a child signals */
+    r = gos_thread_join ((unsigned char)h);
 }
 ```
+
+Semaphore calls index kernel semaphores 1-3 (0 is the screen lock and is ignored by the
+wrappers); `gos_sem_init` writes the published `semCount` byte and clears `semOwner` before
+any child can run. `gos_sem_wait` has no timeout or try-wait. `gos_thread_self()` returns
+the child's handle (0..3) or -1 in the parent; use it to index per-handle arrays without
+TLS. A child's 128-byte stack is small, so keep its locals and call depth modest.
 
 Rules:
 
@@ -525,8 +549,13 @@ Rules:
 - Do not call `exit`/`_exit` in a thread function and do not call `kFreeScreen`/
   `kUnlockScreen` on the parent's surface.
 - Do not enter an overlay from a thread child; overlay windows belong to the main thread.
-- Synchronise with `gos_sys (SYS_YIELD)`, IPC, or `gos_thread_join`. Shared variables have
-  no implicit lock; one owner per variable or an explicit protocol avoids races.
+- Synchronise with `gos_sys (SYS_YIELD)`, IPC, `gos_thread_join`, or the `gos_sem_*`
+  wrappers over kernel semaphores 1-3. Shared variables have no implicit lock; one owner
+  per variable or an explicit protocol avoids races.
+- The C library is **not thread-safe**. `printf`/`sprintf`, stdio streams, `malloc`/`free`,
+  `errno` and other shared runtime state must not be used concurrently from thread
+  children; call them in the parent or guard them with a semaphore. Prefer pure globals,
+  locals and kernel bindings inside a child.
 - The child runs on the parent's code pages: it must be joined or killed before the parent
   is unloaded, and the parent may not be evicted while it has live thread children (the
   kernel kills the subtree instead).
@@ -1475,7 +1504,8 @@ bodies carry real high-byte fixups.
 - Animate on `GOS_FRAME_COUNT` changes, not on scheduler ticks; yield in loops with
   `gos_sys (SYS_YIELD)` or block with `kWaitKey`.
 - Join or kill every C thread child before `main` returns; thread children share code pages
-  and globals with the parent.
+  and globals with the parent. Use `gos_sem_*` (indices 1-3) to synchronise, and keep shared
+  stdio/`malloc` state out of children or lock it.
 - Use native `float`/`double` and `<math.h>` for floating-point work; use `%f` with
   `"float-printf"` in `ccOpt` for decimal output.
 - Let the linker derive `libMask`; declare the right `kind` (`.com`/`.tsk`), `dataSize`,
@@ -1509,7 +1539,8 @@ bodies carry real high-byte fixups.
 - Do not put `kArg`/`kPtr` state across calls; the bindings manage them, and `kArg` is
   shared scratch.
 - Do not expect thread-local C data, call `gos_data()` in a thread child, enter an overlay
-  from a thread child, or leave a child running when `main` returns.
+  from a thread child, leave a child running when `main` returns, or call shared
+  stdio/`malloc` concurrently from children without locking.
 
 ## Appendix A — C keyword reference
 

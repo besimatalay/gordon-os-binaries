@@ -519,7 +519,8 @@ section 16 for the file format and rules.
 
 GordonOS runs a thread child as a separate task with its own slot, hardware stack, ZP window
 and saved context, but it executes the parent's code pages. `src/clib/thread.s` adds a small
-C runtime over `SYS_THREADSPAWN`:
+C runtime over `SYS_THREADSPAWN`; `src/clib/sem.s` adds `gos_sem_*` wrappers over the
+kernel's `SYS_SEMWAIT`/`SYS_SEMSIGNAL` syscalls for synchronising parent and children:
 
 ```c
 #include <stdio.h>
@@ -552,18 +553,31 @@ int main (void)
 - `int gos_thread_spawn (void (*fn)(void))` registers a `void fn(void)` child and returns its
   handle `0..3`, or `-1` when all four thread-table entries are in use or the kernel refuses
   the slot. `GOS_THREAD_MAX` is 4.
-- `void gos_thread_join (unsigned char handle)` yields until the child's function returns,
-  kills and reaps the child slot, and releases the handle. `gos_thread_kill (handle)` kills
-  the child early and releases the handle.
+- `int gos_thread_spawn_arg (int (*fn)(void *), void *arg)` registers an `int fn(void *p)`
+  child. The pointer argument arrives in `A/X` (cc65's single-argument convention), and the
+  child's 16-bit return value is captured when it returns.
+- `int gos_thread_join (unsigned char handle)` yields until the child's function returns,
+  kills and reaps the child slot, and releases the handle. It returns the child's 16-bit
+  result for `gos_thread_spawn_arg`, or `0` for a `gos_thread_spawn` child or an
+  invalid/already-reaped handle. `gos_thread_kill (handle)` kills the child early and
+  releases the handle.
+- `int gos_thread_self (void)` returns the calling child's handle (`0..3`), or `-1` in the
+  parent. Each child records its own task slot at entry, so `gos_thread_self()` is valid
+  even if the child runs before the parent stores the spawned slot.
 - Each child gets its own 128-byte C software stack in the task's BSS (one per thread-table
   entry). The runtime sets cc65's `sp` to that stack before calling `fn`; a function that
-  returns normally reaches a trampoline that marks it finished and exits the child through
-  `SYS_EXIT`.
+  returns normally reaches a shared trampoline that marks it finished and exits the child
+  through `SYS_EXIT`.
 - The child registers the parent's compiled zero-page window (`GOS_ZP_BASE` / `GOS_ZP_LEN`)
   so the scheduler saves and restores its ZP copy.
 - **All C globals, statics and BSS are shared** with the parent — there is no per-thread
   image, data segment or TLS. Child and parent see the same variables, and the child's
   `dataPtr` is not a private instance buffer, so do not call `gos_data()` in a child.
+- **The C library is not thread-safe.** `printf`/`sprintf`, stdio streams, `malloc`/`free`
+  (the instance heap and cc65 heap state), `errno` and the rest of the shared runtime keep
+  state shared by every child and the parent. Call library functions only in the parent, or
+  guard them with a `gos_sem_*` semaphore; a child should limit itself to its own globals,
+  kernel bindings and the `gos_thread_*`/`gos_sem_*` helpers.
 - The child does not run `crt0` or `main`; it starts at the trampoline with the
   parent's compiled code and globals. Do not call `exit`/`_exit` or return from `main` in a
   child, do not call `kFreeScreen`/`kUnlockScreen` on the parent's surface, and **do not
@@ -572,13 +586,41 @@ int main (void)
   does not cascade to thread children: the kernel holds an orphaned child whose parent is
   dead, but its task slot is not reclaimed and its code pages are gone. Killing the parent
   with `SYS_KILL` (or pool eviction) does cascade to its thread subtree.
-- Synchronise by yielding (`gos_sys (SYS_YIELD)`), using IPC, or by waiting in
-  `gos_thread_join`. Shared variables are ordinary memory with no implicit lock; keep each
-  variable owned by one thread or protect a multi-byte update with a protocol of your own.
+- Synchronise by yielding (`gos_sys (SYS_YIELD)`), using IPC, waiting in
+  `gos_thread_join`, or using a semaphore. Shared variables are ordinary memory with no
+  implicit lock; keep each variable owned by one thread or protect a multi-byte update with
+  a semaphore or another explicit protocol.
+
+### Semaphores in C
+
+`src/clib/sem.s` wraps syscalls 10/11 for task and thread synchronisation. The kernel has
+four counting semaphores: index **0 is the screen lock** and indices **1-3 are for tasks**.
+The C wrappers ignore any index outside `1..3`, including 0, so a bad index cannot touch the
+screen lock or read past the published table.
+
+```c
+gos_sem_init (1, 0);          /* semaphore 1 starts unavailable (a signal token) */
+gos_sem_wait (1);             /* blocks, yielding inside the kernel, until signalled */
+gos_sem_signal (1);           /* releases one slot; count caps at 255 */
+```
+
+- `void gos_sem_init (unsigned char index, unsigned char count)` initialises semaphore
+  `index` (1-3) to `count` (0-255) by an atomic store to the published `semCount` byte and
+  clears its owner record. Call it before any child that uses the semaphore can run.
+- `void gos_sem_wait (unsigned char index)` acquires one slot, blocking and yielding inside
+  the kernel when the count is 0. There is **no timeout, cancellation or try-wait**.
+- `void gos_sem_signal (unsigned char index)` releases one slot. A count of 1 behaves as a
+  mutex (the kernel records the owner on the 1->0 transition); counts above 1 are counting
+  semaphores.
+- A child can call `gos_sem_signal` or `gos_sem_wait`; the parent can wait for a child's
+  signal, or both can use a semaphore as a mutex around shared variables.
 
 `cthread` (`src/c/cthread.c`) is the worked demo: two C workers each yield while summing
-`1..10` and `1..5`, the parent joins both and prints `55` and `15`, then spawns a spinning
-worker and kills it. The `gos_thread_*` declarations live in `<gos.h>`.
+`1..10` and `1..5` (the parent joins both, returns 0 and prints `55` and `15`), a spinning
+worker is spawned and killed, `gos_thread_spawn_arg` passes a pointer and returns a result
+with `gos_thread_self`, and a child signals semaphore 1 while the parent waits. It also
+exercises counting semaphore 2 and the out-of-range guards. The `gos_thread_*` and
+`gos_sem_*` declarations live in `<gos.h>`.
 
 ## The runtime: `src/clib/`
 
@@ -612,10 +654,11 @@ worker and kills it. The `gos_thread_*` declarations live in `<gos.h>`.
 | `libc.s` | **generated** from `libc.spec`: absolute C-name aliases for all shared runtime entries (`_printf`, `_puts`, `_malloc`, `_free`, `_gos_to_screen`, `_gos_to_ascii`, `_gos_sys`, `_gos_scr_common`) | 0 B for the aliases |
 | `libc.spec` | the C-name binding table (`_printf` -> `kCrtPrintf` and the other shared runtime entries) | — |
 | `shims.s` | every shim (split into one object per row, so the archive pulls only what is called) | 4-101 B each |
-| `thread.s` | `gos_thread_spawn` / `gos_thread_join` / `gos_thread_kill`, four entry trampolines and four 128-byte C thread stacks | — (not linked in `hello`; linked when a thread helper is called) |
+| `thread.s` | `gos_thread_spawn` / `gos_thread_spawn_arg` / `gos_thread_join` / `gos_thread_kill` / `gos_thread_self`, shared entry/finish trampolines and four 128-byte C thread stacks | — (not linked in `hello`; linked when a thread helper is called) |
+| `sem.s` | `gos_sem_init` / `gos_sem_wait` / `gos_sem_signal` wrappers over syscalls 10/11 with 1-3 index guards | — (linked when a semaphore helper is called) |
 | `gos.spec` | the binding table — one row per kernel entry | — |
 | `include/gordonos.h` | **generated**: every binding's prototype, `SYS_*`, `LIB_*`, header flags | — |
-| `include/gos.h` | hand-written runtime declarations: `gos_sys`, `gos_to_screen`/`gos_to_ascii`, `gos_data`, `gos_args`, `gos_argc`/`gos_argv`, `gos_thread_*` | - |
+| `include/gos.h` | hand-written runtime declarations: `gos_sys`, `gos_to_screen`/`gos_to_ascii`, `gos_data`, `gos_args`, `gos_argc`/`gos_argv`, `gos_thread_*`, `gos_sem_*` | - |
 | `include/gordonos_extra.h` | hand-written structs, constants and prototypes the generated header needs, including the `gos_ov_*` overlay helpers | — |
 
 The fork's `gos.lib` (built from cc65's `none` runtime sources) is the libc: `string.h`, `ctype.h`, `stdlib.h` (`strtol`, `rand`, `qsort`,
@@ -641,9 +684,9 @@ whole body, so `crt0` has no `zerobss` pass.
 The C text utilities (`more`, `manual`, `hex`, `grep`, `wc`, `sum`) live under `src/c/` and are built as `.com` commands through the same C toolchain.
 
 Across the <!-- BEGIN GENERATED:c.task_count -->28<!-- END GENERATED:c.task_count --> C tasks, the task binaries total
-<!-- BEGIN GENERATED:c.total_bytes -->70,989<!-- END GENERATED:c.total_bytes --> B
-(<!-- BEGIN GENERATED:c.code_bytes -->56,363<!-- END GENERATED:c.code_bytes --> B of code and
-<!-- BEGIN GENERATED:c.fixups -->3,701<!-- END GENERATED:c.fixups --> fixups).
+<!-- BEGIN GENERATED:c.total_bytes -->71,703<!-- END GENERATED:c.total_bytes --> B
+(<!-- BEGIN GENERATED:c.code_bytes -->56,947<!-- END GENERATED:c.code_bytes --> B of code and
+<!-- BEGIN GENERATED:c.fixups -->3,766<!-- END GENERATED:c.fixups --> fixups).
 
 ## The two stacks
 
@@ -876,7 +919,7 @@ commented program under `src/c/`; the reference also shows full examples for eac
 | `csprdm1` | `.tsk` | 12 | sprite, stdio | the straight C clone of `sprdemo`: eight coloured balls, fixed-point motion, wall bounces, ellipse ball-ball collisions, `q` exit and re-runnable |
 | `csprdm2` | `.tsk` | 10 | sprite, stdio | the optimised C clone of `sprdemo`: the same sprite calls, with the update in `main`, register variables and the compact collision prefilter |
 | `covl` | `.com` | 6 | screen, overlay, stdio | `overlay.lib`: two C overlays in `covl.ovl` and `covl.ov1`, the generated `gos_ov_*` glue, busy and range refusals |
-| `cthread` | `.com` | 6 | screen, stdio | thread children: `gos_thread_spawn`, `gos_thread_join`, `gos_thread_kill` and shared globals |
+| `cthread` | `.com` | 8 | screen, stdio | thread children: `gos_thread_spawn`/`spawn_arg`/`self`, join result, semaphores and shared globals |
 
 Pool budget rows (with lazy libraries added) are all in `tools/check-pool-budget.ps1`; the
 tightest C tasks are `cgfx` at 36 pages and `cfs` at 31 of 115. The measured case study of
@@ -903,7 +946,7 @@ speed and size, is in `c-vs-assembly.md`.
 | `tests/py65/textutils.py` | executes the C text utilities over a virtual REU filesystem and checks their output and paging |
 | `tests/py65/c_demos.py` | executes the remaining C demos (`ctime`, `cscreen`, `cfs`, `cvol`, `cgfx`, `csid`, `cipc`, `cmouse`, `cjoy`, `cspr`, `csprm`) against Python kernel traps, checking their output and kernel-call arguments |
 | `tests/py65/c_zp.py` | the fixed `CRT_ZP` block matches the manifest's allocated layout in `csid`, `cfp` and `hello`; every task's window covers the fixed claims; `sid.lib`'s and `fp.lib`'s ranges stay clear of C symbols; a no-printf sid task uses the same fixed block |
-| `tests/py65/c_thread.py` | `cthread` spawns, joins and kills its C thread children at two pool pages, with a separate slot and stack per child |
+| `tests/py65/c_thread.py` | `cthread` spawns, joins and kills its C thread children at two pool pages, checks argument/return and `gos_thread_self`, semaphore wait/signal and guards, with a separate slot and stack per child |
 | `tests/py65/gfx_string.py` | `kGfxString` leaves `dataPtr` unchanged, so the task's instance-buffer record keeps its base |
 | `tools/measure-cycles.py --max tools/cycle-ceilings.json` | the 64-byte and 196-byte zero-page window switch costs are within their ceilings |
 
@@ -928,6 +971,8 @@ relocated entry table, and reports the deepest SP reached.
   `"args": true` (only when `main` takes arguments) in `tools/tasks.json`.
 - Join or kill every C thread child before `main` returns, and do not enter overlays or
   call `gos_data()` from a thread child.
+- Keep shared C library/stdio/`malloc` state out of thread children or protect it with a
+  gos_sem_* semaphore; semaphore indices are 1-3 (0 is the screen lock).
 
 **Do not**
 
@@ -959,7 +1004,9 @@ The complete do/don't list, with the reasons, is in [c-reference.md](c-reference
   restores it cold (the documented eviction behaviour).
 - **C threads are single-image.** Up to four thread children share the parent's code and
   globals and each has a 128-byte C stack; there is no TLS, private `dataPtr` or overlay
-  access, and the parent must join or kill every child before returning from `main`.
+  access, and the parent must join or kill every child before returning from `main`. The C
+  library (stdio, `malloc`/`free`, `errno`) is not thread-safe; synchronise shared state
+  with the `gos_sem_*` wrappers over kernel semaphores 1-3 (index 0 is the screen lock).
 - **Formatter widths and precisions are 8-bit** and saturate at 255 in both `printf` and the
   buffer formatters (`sprintf`, `snprintf`, `vsprintf`, `vsnprintf`).
 - **A `.c` file stays on the host.** There is no C font and no source editing on the C64.

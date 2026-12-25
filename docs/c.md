@@ -10,11 +10,13 @@ This guide covers the supported C subset, building, the runtime, the demos and t
 The complete language, keyword, operator, struct and API reference — with full appendices
 for every C keyword, the standard C library and every GordonOS library — is
 [c-reference.md](c-reference.md). For measured C-versus-assembly speed and size, the
-sprite-demo case study and cc65 optimisation guidance, see `c-vs-assembly.md`.
+sprite-demo case study and cc65 optimisation guidance, see `c-vs-assembly.md`;
+for every compiler option and fork optimiser pass, including when to use or avoid it,
+see `cc65-optimizations.md`.
 
 ## What C is supported
 
-The compiler is the **GordonOS cc65 fork** ([GordonOS/cc65GordonOS](https://github.com/GordonOS/cc65GordonOS), pinned at release `v2.19-gos7`, binaries report `V2.19 - Git d8260a3a6`, based on **cc65 V2.19**; [cc65 Users Guide](https://cc65.github.io/doc/cc65.html)) in its default `cc65` mode with the `gos` target (`cl65 -t gos`): C89 plus selected
+The compiler is the **GordonOS cc65 fork** ([GordonOS/cc65GordonOS](https://github.com/GordonOS/cc65GordonOS), pinned at release `v2.19-gos8`, binaries report `V2.19 - Git d8260a3a6`, based on **cc65 V2.19**; [cc65 Users Guide](https://cc65.github.io/doc/cc65.html)) in its default `cc65` mode with the `gos` target (`cl65 -t gos`): C89 plus selected
 C99 features and cc65 extensions. Ordinary cc65 C compiles into the same relocatable task
 binary as an assembly task.
 
@@ -152,8 +154,8 @@ of the KickAssembler pipeline, and goes through the same header check, pool budg
 REU seeding as every other task.
 
 The GordonOS cc65 fork (https://github.com/GordonOS/cc65GordonOS, pinned at release
-`v2.19-gos7`, binaries report `V2.19 - Git d8260a3a6`) is supplied as prebuilt Linux x64 and Windows x64 archives in its GitHub
-Releases (the macOS x64/arm64 jobs are built by the release workflow when available); run `pwsh -NoProfile
+`v2.19-gos8`, binaries report `V2.19 - Git d8260a3a6`) is supplied as prebuilt Linux x64, Windows x64 and macOS x64 archives in its GitHub
+Releases (the macOS arm64 job is built by the release workflow when available); run `pwsh -NoProfile
 -File tools/bootstrap-toolchain.ps1` to download and extract the pinned archive for the
 host platform into `.tools/cc65` (no fork clone or host compiler needed), or extract a
 release archive manually. On a host with no published archive, `-FromSource` builds the
@@ -194,17 +196,21 @@ GordonOS cc65 fork archive into `.tools/cc65`.
 Every C source — task sources, the runtime in `src/clib/` and C overlay sources — is
 compiled with the shared optimisation flags in `CC_OPT` in `tools/cc-build.py` plus the
 per-entry `ccOpt` list from `tools/tasks.json` (all current C entries use
-`["whole-program", "gos-stack-opt"]`). The shared flags are
+`["whole-program", "gos-stack-opt", "gos-peephole"]`). The shared flags are
 `-O -Oi -Os -Or --register-space 16`: `-O -Oi` runs the optimizer and inlines the helpers
 it can, `-Os` inlines the standard functions, `-Or` honours the `register` storage class,
 and `--register-space 16` gives the zero-page register bank 16 bytes (the task's declared
 ZP window must cover cc65's fixed ZP plus that bank; the build checks the footprint).
-The fork's two allowlisted per-task options are `whole-program` (drop unreferenced
-static data from the translation unit) and `gos-stack-opt` (shorten redundant fastcall
-parameter stack reloads); `cc-build.py --whole-program`/`--gos-stack-opt` force-add one
-for experiments, and unknown `ccOpt` names fail the build. The default build,
+The fork's allowlisted per-task options are `whole-program` (drop unreferenced
+static data from the translation unit), `gos-stack-opt` (shorten redundant fastcall
+parameter stack reloads), and `gos-peephole` (known-helper result tracking, peepholes,
+constant-multiply strength reduction, whole-program standard-helper inlining, local
+initialisation helpers and unused-frame cleanup; see `cc65-optimizations.md`);
+`cc-build.py --whole-program`/`--gos-stack-opt`/`--gos-peephole` force-add one for
+experiments, and unknown `ccOpt` names fail the build. The default build,
 `tools/build-tasks.ps1` and the F5 *fresh REU* flow all go through
-`tools/cc-build.py`, so they all use the same per-task flags.
+`tools/cc-build.py`, so they all use the same per-task flags. The full option and pass
+reference is in `cc65-optimizations.md`.
 
 Each build also writes `tasks-out/<name>.lbl` — the link's label list, used by the py65
 tests to call a runtime routine by name.
@@ -635,9 +641,9 @@ whole body, so `crt0` has no `zerobss` pass.
 The C text utilities (`more`, `manual`, `hex`, `grep`, `wc`, `sum`) live under `src/c/` and are built as `.com` commands through the same C toolchain.
 
 Across the <!-- BEGIN GENERATED:c.task_count -->28<!-- END GENERATED:c.task_count --> C tasks, the task binaries total
-<!-- BEGIN GENERATED:c.total_bytes -->71,360<!-- END GENERATED:c.total_bytes --> B
-(<!-- BEGIN GENERATED:c.code_bytes -->56,782<!-- END GENERATED:c.code_bytes --> B of code and
-<!-- BEGIN GENERATED:c.fixups -->3,677<!-- END GENERATED:c.fixups --> fixups).
+<!-- BEGIN GENERATED:c.total_bytes -->70,989<!-- END GENERATED:c.total_bytes --> B
+(<!-- BEGIN GENERATED:c.code_bytes -->56,363<!-- END GENERATED:c.code_bytes --> B of code and
+<!-- BEGIN GENERATED:c.fixups -->3,701<!-- END GENERATED:c.fixups --> fixups).
 
 ## The two stacks
 
@@ -806,7 +812,7 @@ task's `ccOpt` list in `tools/tasks.json` to compile a task-local `printf`/`spri
 `%f` support (using `fp_ftoa.c`):
 
 ```json
-{ "name": "cfp", "ccOpt": ["whole-program", "gos-stack-opt", "float-printf"] }
+{ "name": "cfp", "ccOpt": ["whole-program", "gos-stack-opt", "gos-peephole", "float-printf"] }
 ```
 
 `%f` consumes a 4-byte float vararg, supports flags `- + space 0`, width and precision

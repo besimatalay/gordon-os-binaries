@@ -450,8 +450,8 @@ cc65 C toolchain and runtime (GordonOS cc65 fork)
 -------------------------------------------------
 
 The C tasks are compiled by the GordonOS cc65 fork
-(https://github.com/GordonOS/cc65GordonOS, pinned at release v2.19-gos7,
-commit b37fbc2556e3a08dbdd2e9651e5f0137656263f4; binaries report
+(https://github.com/GordonOS/cc65GordonOS, pinned at release v2.19-gos8,
+commit a2e4da4bf4259495a248d488cdeb5e41b5eab593; binaries report
 V2.19 - Git d8260a3a6) and link the fork's `gos.lib` runtime
 library (built from cc65's generic `none` runtime sources), so compiled C task
 binaries in the REU image contain cc65 runtime code. The fork is a modified version

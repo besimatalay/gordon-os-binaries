@@ -4,8 +4,9 @@ This is the complete GordonOS C reference for the C language subset, the standar
 library available to a task, and every GordonOS kernel call, syscall, library call and
 runtime helper. The guide (building, structure, demos, limits, do/don't rules and complete
 programs) is [c.md](c.md); measured speed/size comparisons and cc65 optimisation guidance
-are in `c-vs-assembly.md`. The compiler's own documentation is the
-[cc65 Users Guide](https://cc65.github.io/doc/cc65.html).
+are in `c-vs-assembly.md`; every compiler option and fork optimiser
+pass is covered in `cc65-optimizations.md`. The compiler's own
+documentation is the [cc65 Users Guide](https://cc65.github.io/doc/cc65.html).
 
 The body covers the language subset and syntax, the build, calling conventions, the
 GordonOS API, complete programs and rules. The appendices are part of the reference:
@@ -64,7 +65,7 @@ from `main` exits through `SYS_EXIT` and unlocks a shared screen automatically.
 
 Run these from the repository root. `CC65_DIR` (Windows `$env:CC65_DIR='C:\tools\c64\cc65'`,
 Linux/macOS `export CC65_DIR=/path/to/cc65`) or `vs64.cc65InstallDir` in
-`.vscode/settings.json` must point at the GordonOS cc65 toolchain (release `v2.19-gos7`, binaries report `Git d8260a3a6`; prebuilt archives are supplied via `tools/bootstrap-toolchain.ps1` / cc65GordonOS GitHub Releases).
+`.vscode/settings.json` must point at the GordonOS cc65 toolchain (release `v2.19-gos8`, binaries report `Git d8260a3a6`; prebuilt archives are supplied via `tools/bootstrap-toolchain.ps1` / cc65GordonOS GitHub Releases).
 
 | Command | Does |
 |---|---|
@@ -94,7 +95,7 @@ build stamp `build-reu.ps1` requires.
 
 ## The language subset
 
-The compiler is the **GordonOS cc65 fork** (cc65 V2.19 base, release `v2.19-gos7`, binaries report `Git d8260a3a6`; [cc65 Users Guide](https://cc65.github.io/doc/cc65.html)) in its default `cc65` mode on the `gos` target. That is
+The compiler is the **GordonOS cc65 fork** (cc65 V2.19 base, release `v2.19-gos8`, binaries report `Git d8260a3a6`; [cc65 Users Guide](https://cc65.github.io/doc/cc65.html)) in its default `cc65` mode on the `gos` target. That is
 C89 plus selected C99 features and cc65 extensions, with native 4-byte `float`/`double` (no `long long`). The
 build uses `cl65 -t gos -c` and links with `ld65`; source files are compiled on the host
 and only the finished task binary is seeded into the REU filesystem.
@@ -1514,7 +1515,7 @@ bodies carry real high-byte fixups.
 
 This appendix is the complete list of the C keywords and cc65 keyword-like extensions
 available to a GordonOS C task: what each one means, how to write it, and the cc65 or
-GordonOS constraint that applies. The compiler is the GordonOS cc65 fork (cc65 V2.19 base, release `v2.19-gos7`, binaries report `Git d8260a3a6`) in its default `cc65` mode;
+GordonOS constraint that applies. The compiler is the GordonOS cc65 fork (cc65 V2.19 base, release `v2.19-gos8`, binaries report `Git d8260a3a6`) in its default `cc65` mode;
 ordinary C89/C99 code compiles in that mode, with the differences noted below. See the
 summary table under [The language subset](#keywords) for a one-line index.
 

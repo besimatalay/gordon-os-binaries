@@ -16,7 +16,7 @@ see `cc65-optimizations.md`.
 
 ## What C is supported
 
-The compiler is the **GordonOS cc65 fork** ([GordonOS/cc65GordonOS](https://github.com/GordonOS/cc65GordonOS), pinned at release `v2.19-gos9`, binaries report `V2.19 - Git d8260a3a6`, based on **cc65 V2.19**; [cc65 Users Guide](https://cc65.github.io/doc/cc65.html)) in its default `cc65` mode with the `gos` target (`cl65 -t gos`): C89 plus selected
+The compiler is the **GordonOS cc65 fork** ([GordonOS/cc65GordonOS](https://github.com/GordonOS/cc65GordonOS), pinned at release `v2.19-gos10`, binaries report `V2.19 - Git d8260a3a6`, based on **cc65 V2.19**; [cc65 Users Guide](https://cc65.github.io/doc/cc65.html)) in its default `cc65` mode with the `gos` target (`cl65 -t gos`): C89 plus selected
 C99 features and cc65 extensions. Ordinary cc65 C compiles into the same relocatable task
 binary as an assembly task.
 
@@ -154,8 +154,8 @@ of the KickAssembler pipeline, and goes through the same header check, pool budg
 REU seeding as every other task.
 
 The GordonOS cc65 fork (https://github.com/GordonOS/cc65GordonOS, pinned at release
-`v2.19-gos9`, binaries report `V2.19 - Git d8260a3a6`) is supplied as prebuilt Linux x64 and Windows x64 archives in its GitHub
-Releases (macOS x64/arm64 archives are built by the release workflow when available; otherwise use `-FromSource`); run `pwsh -NoProfile
+`v2.19-gos10`, binaries report `V2.19 - Git d8260a3a6`) is supplied as prebuilt Linux x64, Windows x64 and macOS x64 archives in its GitHub
+Releases (the macOS arm64 archive is built by the release workflow when available; otherwise use `-FromSource`); run `pwsh -NoProfile
 -File tools/bootstrap-toolchain.ps1` to download and extract the pinned archive for the
 host platform into `.tools/cc65` (no fork clone or host compiler needed), or extract a
 release archive manually. On a host with no published archive, `-FromSource` builds the
@@ -719,8 +719,8 @@ whole body, so `crt0` has no `zerobss` pass.
 The C text utilities (`more`, `manual`, `hex`, `grep`, `wc`, `sum`) live under `src/c/` and are built as `.com` commands through the same C toolchain.
 
 Across the <!-- BEGIN GENERATED:c.task_count -->29<!-- END GENERATED:c.task_count --> C tasks, the task binaries total
-<!-- BEGIN GENERATED:c.total_bytes -->105,567<!-- END GENERATED:c.total_bytes --> B
-(<!-- BEGIN GENERATED:c.code_bytes -->85,345<!-- END GENERATED:c.code_bytes --> B of code and
+<!-- BEGIN GENERATED:c.total_bytes -->105,547<!-- END GENERATED:c.total_bytes --> B
+(<!-- BEGIN GENERATED:c.code_bytes -->85,325<!-- END GENERATED:c.code_bytes --> B of code and
 <!-- BEGIN GENERATED:c.fixups -->6,370<!-- END GENERATED:c.fixups --> fixups).
 
 ## The two stacks

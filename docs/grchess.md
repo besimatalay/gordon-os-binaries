@@ -49,7 +49,7 @@ then offers:
 | **1 Human player** | asks for **Play White** or **Play Black**, then a skill level |
 | **2 Human players** | both sides are played at the keyboard/mouse; no skill menu |
 | **Both players AI** | the engine plays both sides; asks for a skill level |
-| **Quit Game** | asks **Absolutely!** / **Not so much**; confirming exits first time |
+| **Quit Game** | asks **Yes** / **No**; confirming exits first time |
 | **Resume Game** | shown while a game is in progress; returns straight to the board without asking for a skill level again |
 
 `RUN/STOP`, the **right mouse button** or `M` opens the same menu during play. Selecting

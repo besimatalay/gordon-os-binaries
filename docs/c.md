@@ -16,7 +16,7 @@ see `cc65-optimizations.md`.
 
 ## What C is supported
 
-The compiler is the **GordonOS cc65 fork** ([GordonOS/cc65GordonOS](https://github.com/GordonOS/cc65GordonOS), pinned at release `v2.19-gos11`, binaries report `V2.19 - Git d8260a3a6`, based on **cc65 V2.19**; [cc65 Users Guide](https://cc65.github.io/doc/cc65.html)) in its default `cc65` mode with the `gos` target (`cl65 -t gos`): C89 plus selected
+The compiler is the **GordonOS cc65 fork** ([GordonOS/cc65GordonOS](https://github.com/GordonOS/cc65GordonOS), pinned at release `v2.19-gos12`, binaries report `V2.19 - Git d8260a3a6`, based on **cc65 V2.19**; [cc65 Users Guide](https://cc65.github.io/doc/cc65.html)) in its default `cc65` mode with the `gos` target (`cl65 -t gos`): C89 plus selected
 C99 features and cc65 extensions. Ordinary cc65 C compiles into the same relocatable task
 binary as an assembly task.
 
@@ -154,7 +154,7 @@ of the KickAssembler pipeline, and goes through the same header check, pool budg
 REU seeding as every other task.
 
 The GordonOS cc65 fork (https://github.com/GordonOS/cc65GordonOS, pinned at release
-`v2.19-gos11`, binaries report `V2.19 - Git d8260a3a6`) is supplied as prebuilt Linux x64, Windows x64 and macOS x64 archives in its GitHub
+`v2.19-gos12`, binaries report `V2.19 - Git d8260a3a6`) is supplied as prebuilt Linux x64, Windows x64 and macOS x64 archives in its GitHub
 Releases (the macOS arm64 archive is built by the release workflow when available; otherwise use `-FromSource`); run `pwsh -NoProfile
 -File tools/bootstrap-toolchain.ps1` to download and extract the pinned archive for the
 host platform into `.tools/cc65` (no fork clone or host compiler needed), or extract a

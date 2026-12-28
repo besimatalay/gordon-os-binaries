@@ -315,7 +315,7 @@ availability summary.
 |---|---|
 | `<string.h>` | `memcpy`, `memmove`, `memset`, `memcmp`, `strcpy`, `strncpy`, `strcat`, `strncat`, `strcmp`, `strncmp`, `strlen`, `strchr`, `strrchr`, `strstr` and related functions |
 | `<ctype.h>` | `isdigit`, `isalpha`, `isalnum`, `isupper`, `islower`, `isspace`, `toupper`, `tolower` and the rest |
-| `<stdlib.h>` | `atoi` and `atol` (GordonOS hand-written 32-bit parser), `strtol`, `strtoul`, `rand`, `srand`, `qsort`, `bsearch`, `labs`, `abs`; `malloc`/`free` are the GordonOS page allocator (`kMalloc`/`kFree`) through the shared `stdio.lib` |
+| `<stdlib.h>` | `atoi` and `atol` (GordonOS hand-written 32-bit parser), `strtol`, `strtoul`, `rand`, `srand`, `qsort`, `bsearch`, `labs`, `abs`; `malloc`/`free` are the task-local GordonOS suballocator over `kMalloc`/`kFree` slabs (pages allocated only when no slab free block fits) |
 | `<stdio.h>` | `printf` and `puts` (the shared `stdio.lib` entries), `sprintf`, `snprintf`, `vsnprintf`, `vsprintf` (GordonOS hand-written 6502 formatters), `putchar`, `fputc`, `fputs`, `fwrite`, `fgets`, `getchar`, `fgetc`; `stdin`/`stdout` use the runtime `_read`/`_write` hooks; `fopen(name, "r"|"r+")` and the read/write stream families are wired to the REU filesystem through `fsread.lib`/`fswrite.lib`; `<gosstdio.h>` adds `fopen_sized`/`fopen_sized_rw`/`fopen_sized_append`/`fopen_sized_append_rw` and the path-aware `fopen_path`, `open_path` and `fopen_sized*_path` extensions (see [C file streams in c.md](c.md#c-file-streams-over-the-reu-filesystem)) |
 | `<gosstdio.h>` | GordonOS fixed-size file extensions: `fopen_sized`/`fopen_sized_rw`, `fopen_sized_append`/`fopen_sized_append_rw` (explicit logical length), and path-aware `fopen_path`, `open_path`, `fopen_sized_path`, `fopen_sized_rw_path`, `fopen_sized_append_path`, `fopen_sized_append_rw_path` (see [C file streams in c.md](c.md#c-file-streams-over-the-reu-filesystem)) |
 | `<stdarg.h>` | `va_list`, `va_start`, `va_arg`, `va_end` for variadic functions |
@@ -808,7 +808,7 @@ line-editor navigation keys; see [Keyboard and input](#keyboard-and-input) and
 |---|---|
 | `void *kMalloc (unsigned char pages);` | allocate `pages` whole pool pages (1-64; 1 page = 256 bytes); may evict another task; returns `NULL` on failure |
 | `void kFree (void *p);` | free a `kMalloc` block (must be the pointer `kMalloc` returned); `NULL` is harmless |
-| `void *malloc (size_t size);` / `void free (void *p);` | GordonOS C allocator over `kMalloc`/`kFree`: rounds `size` up to pages, refuses 0 or >64 pages, returns `NULL`; `free (NULL)` is safe |
+| `void *malloc (size_t size);` / `void free (void *p);` | GordonOS task-local slab suballocator over `kMalloc`/`kFree`: 1-253 bytes come from 256-byte `kMalloc` slabs (free-list reuse; another page only when no free block fits); 254-65535 bytes round up to pages (max 64 pages); `malloc(0)` and failure return `NULL`; `free (NULL)` is safe |
 | `unsigned __fastcall__ kMul16 (unsigned a, unsigned b);` | 16-bit unsigned multiply; returns the low 16 bits of the product |
 | `unsigned __fastcall__ kDiv16 (unsigned dividend, unsigned divisor);` | 16-bit unsigned divide; returns the quotient; divide by zero is undefined |
 | `unsigned char __fastcall__ kRandom (void);` | next byte from the kernel's Galois LFSR; the state is not task-visible, so advance the sequence rather than writing a seed |
@@ -1727,7 +1727,7 @@ All functions operate on ordinary ASCII bytes; none converts to C64 screen codes
 | `size_t strxfrm (char *dest, const char *src, size_t n);` | Transform `src` for `strcoll`; in the C locale it copies `src` up to `n` bytes and returns the required length. |
 | `char *strerror (int errcode);` | Pointer to a static message for `errcode` (from `<errno.h>`). |
 | `const char *__stroserror (unsigned char errcode);` | cc65 helper mapping an OS error code to a message; usually `strerror` is enough. |
-| `char *strdup (const char *s);` / `char *strndup (const char *s, size_t max);` | Allocate a copy with `malloc` (whole pool pages behind the C allocator). Free it with `free`. |
+| `char *strdup (const char *s);` / `char *strndup (const char *s, size_t max);` | Allocate a copy with `malloc` (task-local slab suballocator over `kMalloc`). Free it with `free`. |
 | `char *strlwr (char *s);` / `char *strlower (char *s);` | Convert `s` to lower case in place and return it (cc65 aliases). |
 | `char *strupr (char *s);` / `char *strupper (char *s);` | Convert `s` to upper case in place and return it (cc65 aliases). |
 | `void *memchr (const void *mem, int c, size_t n);` | Pointer to the first byte equal to `(unsigned char)c` in `n` bytes, or `NULL`. |
@@ -1764,18 +1764,23 @@ non-zero (true). They test the C locale/ASCII range, not C64 screen codes. Use
 
 ### B.3 `<stdlib.h>`
 
-`malloc`/`free` are **GordonOS** (in `src/clib/heap.s`, the shared `stdio.lib` entries
-`kCrtMalloc`/`kCrtFree` reached through the generated `_malloc`/`_free` aliases): `malloc(size)` rounds the request
-up to whole 256-byte pool pages, calls `kMalloc`, refuses 0 or more than 64 pages
-(returning `NULL`), and may evict another task when the pool is full; `free(p)` calls
-`kFree` and ignores `NULL`. The kernel also frees a task's allocations on exit. Use
-`malloc`/`free` for big buffers; `realloc` is not usable (cc65's implementation fails to
-link against the task config — allocate a new block, copy, then free the old one).
+`malloc`/`free` are **GordonOS** task-local runtime members (`src/clib/heap.s`, split into
+`rt_heap_malloc.o`/`rt_heap_free.o` and linked only when called, with 4 B of task BSS in
+`heapvars.s`): each 256-byte page obtained from `kMalloc` is a slab with a 254-byte block
+area. A request of 1-253 bytes searches the per-task free list for a fitting block (minimum
+block 3 bytes including its 1-byte header), splits any remainder of at least 3 bytes back
+to the free list, and calls `kMalloc` for one new page only when no free block fits;
+freed slab blocks return to that list without calling `kFree`. Requests of 254-65535 bytes
+use the page-granular `kMalloc` path (round up to pages; refuse zero or more than 64 pages,
+returning `NULL`) and are released with `kFree`; `kMalloc` may evict another task when the
+pool is full. `free(p)` ignores `NULL`; the kernel also frees a task's `kMalloc` pages on
+exit. `realloc` is not usable (cc65's implementation fails to link against the task config
+— allocate a new block, copy, then free the old one).
 
 | Declaration | What it does and how to call it |
 |---|---|
-| `void *malloc (size_t size);` | Allocate whole pool pages covering `size` bytes through the shared `stdio.lib` entry `kCrtMalloc`; returns a page-aligned pointer or `NULL`. **GordonOS.** |
-| `void free (void *p);` | Free a block returned by `malloc` through the shared `stdio.lib` entry `kCrtFree`; `NULL` is harmless. **GordonOS.** |
+| `void *malloc (size_t size);` | Allocate `size` bytes: up to 253 from the task's `kMalloc` slab suballocator, larger requests by whole pool pages (max 64 pages); returns a pointer or `NULL`. **GordonOS.** |
+| `void free (void *p);` | Release a block returned by `malloc`: slab blocks go back to the task free list, page-granular blocks go to `kFree`; `NULL` is harmless. **GordonOS.** |
 | `void *calloc (size_t count, size_t size);` | cc65 helper: allocate `count * size` bytes through `malloc` and zero them. Check for `NULL`; the size product wraps like any 16-bit `size_t` expression. |
 | `void *realloc (void *block, size_t size);` | **Not usable in the task build.** cc65's `realloc` pulls in its target heap and fails to link (`__STACKSIZE__` unresolved) against the GordonOS task config; allocate a new block, copy what you need and `free` the old one. |
 | `void *posix_memalign (void **memptr, size_t alignment, size_t size);` | cc65 extension. `malloc` already returns 256-byte page-aligned blocks; for ordinary allocations just use `malloc`. |
@@ -1925,7 +1930,7 @@ and do not manipulate its `libMask` or `kArg` block by hand.
 | `screen.lib` | 11 / `$0800` | lazy | `kSetCursorColor`, `kGetScrollRegion`, `kViewScreen`, `kShareScreen`, `kTakeScreenOwnership` | — | [Screen and text](#screen-and-text) |
 | `sprmult.lib` | 12 / `$1000` | eager | `kSpriteVPos`, `kSpriteVLook`, `kSpriteVHide`, `kSpriteVUpdate`, `kSpriteVOff` | — | [Sprites](#sprites-spritelib-and-sprmultlib-both-eager) |
 | `overlay.lib` | 13 / `$2000` | lazy | `kOvInit`, `kOvChange` (and the generated `gos_ov_*` glue) | — | [Overlays](#mouse-joystick-sid-ipc-and-overlays) |
-| `stdio.lib` | <!-- BEGIN GENERATED:stdio.id_mask -->14 / `$4000`<!-- END GENERATED:stdio.id_mask --> | lazy | `kCrtPrintf` (`printf`), `kCrtPuts` (`puts`), `kCrtMalloc` (`malloc`), `kCrtFree` (`free`), `kCrtToScreen` (`gos_to_screen`), `kCrtToAscii` (`gos_to_ascii`), `kCrtSys` (`gos_sys`), `kCrtScrCommon` (screen-name helper) | the fixed `CRT_ZP` block | `lib-stdio.md` |
+| `stdio.lib` | <!-- BEGIN GENERATED:stdio.id_mask -->14 / `$4000`<!-- END GENERATED:stdio.id_mask --> | lazy | `kCrtPrintf` (`printf`), `kCrtPuts` (`puts`), `kCrtToScreen` (`gos_to_screen`), `kCrtToAscii` (`gos_to_ascii`), `kCrtSys` (`gos_sys`), `kCrtScrCommon` (screen-name helper); `kCrtMalloc`/`kCrtFree` remain page-granular shared entries (C `malloc`/`free` are task-local `heap.s`) | the fixed `CRT_ZP` block | `lib-stdio.md` |
 | `dir.lib` | 15 / `$8000` | lazy | `kDirResolve`, `kDirMkdir`, `kDirRmdir`, `kDirGetCwd`, `kDirSetCwd`, `kDirSplit`, `kDirOpenPath`, `kDirCreatePath`, `kDirRenamePath` | — | [Directories and paths](#directories-and-paths-dirlib-lazy) |
 
 **Libraries and the C build:** all of a library's entries are reachable through the names

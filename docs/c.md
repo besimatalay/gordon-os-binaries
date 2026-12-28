@@ -699,21 +699,23 @@ test; the player guide is [grchess.md](grchess.md).
 | `charset.s` | `gos_to_screen` / `gos_to_ascii` and the 96-byte table; built into `stdio.lib` as the shared `kCrtToScreen`/`kCrtToAscii` entries | in `stdio.lib` (lib 14) |
 | `conv.s` | `_gos_scr1`/`_gos_scr2` (fixed 16-byte screen-code name buffers), `_gos_asc_inplace`, `_gos_dynbuf`, `_gos_err`, one archive member each; the shared conversion loop is `conv_common.s` in `stdio.lib` | linked by the shims that need each helper |
 | `fsres.s` | the shared 0/1 result tail of the filesystem shims | 21 B when a shim uses it |
-| `heap.s` | `malloc`/`free` over `kMalloc`/`kFree` (page rounding, 64-page cap), the shared `kCrtMalloc`/`kCrtFree` entries | in `stdio.lib` (lib 14) |
+| `heap.s` | task-local `malloc`/`free`: 1-253-byte requests are suballocated from 256-byte `kMalloc` slabs (free-list reuse, split remainders; another page only when no free block fits); larger requests use page-granular `kMalloc`/`kFree` | split into `rt_heap_malloc.o`/`rt_heap_free.o`, linked only when called |
+| `heapvars.s` | task-local BSS slab/free-list head pointers for `heap.s` | 4 B BSS, linked with `heap.s` only |
+| `stdio_heap.s` | the shared `stdio.lib` `kCrtMalloc`/`kCrtFree` entries: page-granular `kMalloc`/`kFree` wrappers (not the C `malloc`/`free` binding) | in `stdio.lib` (lib 14) |
 | `printf.s` | the hand-written 6502 `printf`, the shared `kCrtPrintf` entry | in `stdio.lib` (lib 14) |
 | `sprintf.s` | the hand-written buffer formatters (`sprintf`, `snprintf`, `vsprintf`, `vsnprintf`) | 1,581 B code + 5 B ZP; linked when called |
 | `fmtvars.s` | zero page shared by `printf.s` and `sprintf.s`, in the fixed `CRT_ZP` block after `zeropage.s` | 31 B ZP |
 | `puts.s` | `puts`: ASCII through `gos_to_screen` + `kPrintChar`, `\n` through `kNewline`; the shared `kCrtPuts` entry | in `stdio.lib` (lib 14) |
 | `gossys.s` | `gos_sys` wrapper around the kernel syscall dispatcher; the shared `kCrtSys` entry | in `stdio.lib` (lib 14) |
 | `conv_common.s` | shared screen-code name conversion loop behind `_gos_scr1`/`_gos_scr2`; the shared `kCrtScrCommon` entry | in `stdio.lib` (lib 14) |
-| `stdio.lib` | lib 14, lazy: `printf.s`, `puts.s`, `heap.s`, `charset.s`, `gossys.s`, `conv_common.s` and the fixed `CRT_ZP` runtime — built by `cc-build.py` from the `stdio` manifest entry | <!-- BEGIN GENERATED:stdio.summary_shared -->1,530 B shared (6 pool pages)<!-- END GENERATED:stdio.summary_shared --> |
+| `stdio.lib` | lib 14, lazy: `printf.s`, `puts.s`, `stdio_heap.s`, `charset.s`, `gossys.s`, `conv_common.s` and the fixed `CRT_ZP` runtime — built by `cc-build.py` from the `stdio` manifest entry | <!-- BEGIN GENERATED:stdio.summary_shared -->1,530 B shared (6 pool pages)<!-- END GENERATED:stdio.summary_shared --> |
 | `atoi.s` | `atoi` and `atol`: one 32-bit wrapping decimal parser | 203 B code; linked when called |
 | `fphelpers.s` | compiler runtime helpers over `kFpCall`: arithmetic, comparisons, int conversions, unary negation | task-local archive member linked when float operators/conversions are used (brings `LIB_FP`) |
 | `mathhelpers.s` / `math.c` | `<math.h>` functions (`sqrt`, `exp`, `log`, `sin`, `cos`, `tan`, `atan`, `fabs`, `floor`, `pow`, and C-level `ceil`, `trunc`, `round`, `fmod`, `log10`, `asin`, `acos`, `atan2`, `sinh`, `cosh`, `tanh`) | task-local members, linked only when a math function is called |
 | `fp_ftoa.c` | task-local `%f` decimal helper (4-byte float to text) | linked only with `"float-printf"` tasks |
 | `errno.c` | portable bridge to cc65's `_directerrno` for the buffer formatter error paths | 13 B code; linked with `sprintf.s` |
 | `gos.s` | **generated** from `gos.spec`: the absolute aliases | 0 B for the aliases |
-| `libc.s` | **generated** from `libc.spec`: absolute C-name aliases for all shared runtime entries (`_printf`, `_puts`, `_malloc`, `_free`, `_gos_to_screen`, `_gos_to_ascii`, `_gos_sys`, `_gos_scr_common`) | 0 B for the aliases |
+| `libc.s` | **generated** from `libc.spec`: absolute C-name aliases for the shared runtime entries (`_printf`, `_puts`, `_gos_to_screen`, `_gos_to_ascii`, `_gos_sys`, `_gos_scr_common`) | 0 B for the aliases |
 | `libc.spec` | the C-name binding table (`_printf` -> `kCrtPrintf` and the other shared runtime entries) | — |
 | `shims.s` | every shim (split into one object per row, so the archive pulls only what is called) | 4-101 B each |
 | `thread.s` | `gos_thread_spawn` / `gos_thread_spawn_arg` / `gos_thread_join` / `gos_thread_kill` / `gos_thread_self`, shared entry/finish trampolines and four 128-byte C thread stacks | — (not linked in `hello`; linked when a thread helper is called) |
@@ -726,18 +728,21 @@ test; the player guide is [grchess.md](grchess.md).
 The fork's `gos.lib` (built from cc65's `none` runtime sources) is the libc: `string.h`, `ctype.h`, `stdlib.h` (`strtol`, `rand`, `qsort`,
 ...), `putchar`, `fgets`, `getchar` and the rest work unchanged. The runtime replaces the
 `_write`/`_read` hooks, `malloc`/`free` (cc65's heap needs a linker `HEAP` area a task has no
-room for), `crt0`/`initmainargs`, `printf`, `puts`, `malloc`/`free`, the buffer formatter
+room for), `crt0`/`initmainargs`, `printf`, `puts`, the buffer formatter
 family (`sprintf`, `snprintf`, `vsprintf`, `vsnprintf`), `atoi`/`atol`, and the
-native float/math runtime helpers. `printf`, `puts` and `malloc`/`free` are the shared
-entries of `stdio.lib` (`src/clib/printf.s`, `puts.s`, `heap.s`, `charset.s`, `gossys.s`
-and `conv_common.s`), bound through the generated `libc.s` aliases; the buffer formatters,
+native float/math runtime helpers. `printf` and `puts` are the shared entries of
+`stdio.lib` (`src/clib/printf.s`, `puts.s`, `charset.s`, `gossys.s` and
+`conv_common.s`), bound through the generated `libc.s` aliases; the buffer formatters,
 `atoi`/`atol`, `fphelpers.s`, `mathhelpers.s`/`math.c` and `fp_ftoa.c` are task-local
-archive members. The replacements implement cc65's call and return semantics, including
-`snprintf`'s truncation and `errno` checks, `%n`, and 32-bit `atoi`/`atol` wrapping.
+archive members. `malloc`/`free` are task-local archive members (`heap.s` split into
+`malloc` and `free` objects, with `heapvars.s` BSS) linked only when called; they
+implement the suballocator over `kMalloc`/`kFree`. The replacements implement cc65's
+call and return semantics, including `snprintf`'s truncation and `errno` checks, `%n`,
+and 32-bit `atoi`/`atol` wrapping.
 
 The task-local runtime and shims are in one archive (`clib.lib`), so a program pays only
 for what it reaches; `libc.s` provides the absolute symbols that route the shared
-`stdio.lib` names (`printf`, `puts`, `malloc`, `free`, `gos_to_screen`, `gos_to_ascii`,
+`stdio.lib` names (`printf`, `puts`, `gos_to_screen`, `gos_to_ascii`,
 `gos_sys` and `_gos_scr_common`) and put `LIB_STDIO` into the derived `libMask`. `shims.s`, `conv.s` and `fp.s` are split
 into one member per `.export` chunk at build time (for `fp.s` the five shared helpers are
 one chunk and each wrapper is its own); the remaining modules are archived whole. The task body includes the BSS zeros and the loader DMAs the
@@ -746,9 +751,9 @@ whole body, so `crt0` has no `zerobss` pass.
 The C text utilities (`more`, `manual`, `hex`, `grep`, `wc`, `sum`) live under `src/c/` and are built as `.com` commands through the same C toolchain.
 
 Across the <!-- BEGIN GENERATED:c.task_count -->29<!-- END GENERATED:c.task_count --> C tasks, the task binaries total
-<!-- BEGIN GENERATED:c.total_bytes -->102,804<!-- END GENERATED:c.total_bytes --> B
-(<!-- BEGIN GENERATED:c.code_bytes -->82,808<!-- END GENERATED:c.code_bytes --> B of code and
-<!-- BEGIN GENERATED:c.fixups -->6,257<!-- END GENERATED:c.fixups --> fixups).
+<!-- BEGIN GENERATED:c.total_bytes -->103,320<!-- END GENERATED:c.total_bytes --> B
+(<!-- BEGIN GENERATED:c.code_bytes -->83,254<!-- END GENERATED:c.code_bytes --> B of code and
+<!-- BEGIN GENERATED:c.fixups -->6,292<!-- END GENERATED:c.fixups --> fixups).
 
 ## The two stacks
 
@@ -876,10 +881,23 @@ cc65). `sprintf(NULL, ...)` returns `-1` with `EINVAL`. `printf.s` and `sprintf.
 their 31-byte zero-page state through `fmtvars.s` at the same fixed `CRT_ZP` addresses;
 each keeps its own formatter loop so `printf` pays no buffer dispatch cost.
 
-`src/clib/heap.s` builds into the same `stdio.lib` as `kCrtMalloc` (`$0A7C`) and `kCrtFree`
-(`$0A7F`): `malloc` rounds a non-zero size of at most 64 pages up to whole pool pages and
-calls the resident `kMalloc`; `free` ignores `NULL` and calls `kFree`, whose pointer carries
-its own page count. `atoi` and `atol` remain one hand-written 32-bit decimal parser in
+`src/clib/heap.s` is a task-local runtime member (split into `rt_heap_malloc.o` and
+`rt_heap_free.o`, linked only when called; `heapvars.s` adds 4 B BSS for the per-task
+slab/free-list heads). It still uses `kMalloc`/`kFree`, but suballocates 256-byte slab
+pages: a request of 1-253 bytes is a block inside an existing slab (1-byte size header,
+minimum 3-byte block; 254 bytes of block area per page). `malloc` scans the free list for
+the first fitting block, splits any remainder of at least 3 bytes back to the free list,
+and calls `kMalloc` for one new page only when no free block fits. Larger requests
+(254-65535 bytes) keep the page-granular `kMalloc` path (1-64 pages). `free` of a slab
+pointer pushes the block onto the free list without calling `kFree`; a page-granular
+pointer goes to `kFree`. `free(NULL)` is a no-op. `malloc(0)` returns `NULL`; a failed
+`kMalloc` returns `NULL`. The shared `stdio.lib` entries `kCrtMalloc` (`$0A7C`) and
+`kCrtFree` (`$0A7F`) remain page-granular `kMalloc`/`kFree` wrappers (now unbound from C
+names; C `malloc`/`free` no longer enter `stdio.lib`). Each slab page is one kernel
+`kMalloc` block, so the kernel's 8-block system table and 64-page per-task cap still
+apply; free blocks are first-fit without coalescing (split remainders of at least 3 bytes
+return to the free list), and `free` must receive a pointer `malloc` returned (not an
+interior pointer). `atoi` and `atol` remain one hand-written 32-bit decimal parser in
 `atoi.s`.
 
 ## C file streams over the REU filesystem
@@ -1046,7 +1064,7 @@ commented program under `src/c/`; the reference also shows full examples for eac
 
 | Task | Kind | Code pages | Libraries | What it proves |
 |---|---|---:|---|---|
-| `hello` | `.com` | 5 | screen, stdio | the end-to-end proof: `printf`, `fib`, `argv`, `malloc`/`free` |
+| `hello` | `.com` | 6 | screen, stdio | the end-to-end proof: `printf`, `fib`, `argv`, `malloc`/`free` (task-local suballocator) |
 | `cgets` | `.com` | 5 | screen, stdio | cc65's stdio input (`fgets` → `_read`) and the line editor |
 | `ctsk` | `.tsk` | 4 | stdio | the `.tsk` path: own surface, own view, loader argv |
 | `cstring` | `.com` | 6 | screen, string, stdio | `string.lib` calls, `kReadString` ASCII conversion, hand-written `puts`, and every `printf` format/flag/width/precision |
@@ -1081,11 +1099,12 @@ speed and size, is in `c-vs-assembly.md`.
 | `python tools/cc-build.py --selftest` (`gates.yml`) | the fixup derivation accepts a valid body and refuses a byte that is not position-independent |
 | `tools/check-task-headers.py` (build) | the C-built header is well-formed (magic, size identity, trailer offsets, fixups in range and increasing, `$FFFF`, `TASK_ABI` at 255, origin aligned) |
 | `tools/check-pool-budget.ps1` (build) | the mask from the header plus the task's live lazy libraries fits the pool |
-| `tests/py65/c_task_load.py` | `hello` runs relocated at pages `$60` and `$70` with the same output, `argc`/`argv`, a 2-page `malloc`/`free` through `stdio.lib`; `ctsk` runs the `.tsk` path; `cgets` drives `_read` with echo, DEL and an empty line; `cstring` prints its `puts` line, string calls and every `printf` format; the deepest `printf` SP is recorded |
+| `tests/py65/c_task_load.py` | `hello` runs relocated at pages `$60` and `$70` with the same output, `argc`/`argv`, a 2-page `malloc`/`free` through the task-local allocator; `ctsk` runs the `.tsk` path; `cgets` drives `_read` with echo, DEL and an empty line; `cstring` prints its `puts` line, string calls and every `printf` format; the deepest `printf` SP is recorded |
 | `tests/py65/c_charset.py` | the converters in the relocated `stdio.bin` image match the keyboard and the seed script, the substitute for `~`/backtick/DEL, round trips, and the keyboard tables |
 | `tests/py65/c_libmask.py` | every C demo's derived `libMask` is its expected set (every C task carries `STDIO` for the shared runtime/charset converters except self-contained `grchess`, which carries `SPRITE`+`MOUSE`+`OVERLAY`), and every library has a demo |
 | `tests/py65/c_sprdem.py` | `csprdm1`, `csprdm2` and `sprdemo` make identical sprite calls over 120 frames: same RNG launch, colours, wall bounces and ball-ball collisions |
 | `tests/py65/c_fp.py` | `cfp` runs native `float` and `%f` against the real `fp.lib` and prints the signed arithmetic and decimal values |
+| `tests/py65/c_malloc.py` | compiles and runs `c_malloc_probe.c`: 10/20/50/150-byte allocations share one `kMalloc` page, freed blocks are reused at the same address, 1-byte blocks stay free-list safe, 254/600-byte requests fall back to `kMalloc`/`kFree`, and only page-granular frees reach `kFree` |
 | `tests/py65/c_runtime.py` | a self-checking probe covers `puts` and `printf` through the real shared `stdio.lib`, all four buffer formatters (`%n`, truncation, NULL/size validation and `errno`), and `atoi`/`atol` |
 | `tests/py65/c_float.py` | native float literals, arithmetic, comparisons, conversions, aggregates, functions, `<math.h>` and task-local `%f` (`printf`/`sprintf`/`snprintf`) against the real `fp.lib` |
 | `tests/py65/c_overlay.py` | `covl` runs its compiled C overlays at two pool pages through `overlay.lib`, checks the stamps, fixups, busy/range refusals and the wrong-stamp init failure |

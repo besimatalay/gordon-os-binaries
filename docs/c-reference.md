@@ -902,7 +902,7 @@ lazy **`fswrite.lib`** calls; `kReuLoad`/`kReuFindFile`/`kReuDmaRange`/`kReuCmpN
 and non-zero (usually 1) on failure, and stores the kernel detail code in `gos_err`; check
 both the return value and `gos_err` if you need the reason.
 
-- `kReuSave (name, start, end)` saves the half-open byte range `[start, end)` as a new file
+- `kReuSave (name, start, end)` saves the half-open byte range ``start, end)` as a new file
   (it must not be empty); `kReuLoad (dest, name, &size)` loads a whole file into `dest` and
   writes the actual byte count to `*size`. `kReuCreate (name, size)` creates an empty file
   of `size` bytes; `kReuOpen (name, &rec)` fills the 5-byte `gos_file_record` for it.
@@ -1073,8 +1073,9 @@ the raster-split contract.
 | `int __fastcall__ kJoyCall (unsigned char opcode, unsigned char port);` | `JOY_READ` on port 1 or 2; returns held `JOY_*` bits, 0 without keyboard focus, or `-1` for a bad opcode/port; `joy.lib` (lazy) |
 | `unsigned char kSidPlay (const gos_sid_play *cfg);` | start a Sidplayer tune with the configuration block; returns 0 played/accepted, 1 refused (another player); `sid.lib` (lazy) |
 | `void __fastcall__ kSidHush (void);` | silence the SID and stop a running player; `sid.lib` (lazy) |
-| `unsigned char __fastcall__ kIpcPost (unsigned char channel, unsigned char value, const void *src);` | post a byte (channel 0-3) or a frame (channel `IPC_BLOCK + 0..3`); returns 0 accepted, 1 bad channel/refused; `ipc.lib` (lazy) |
+| `unsigned char __fastcall__ kIpcPost (unsigned char channel, unsigned char value, const void *src);` | post a byte (channel 0-3), a frame (channel `IPC_BLOCK + 0..3`), or cooperative ownership control (`IPC_CTL_CLAIM/RELEASE/OWNER + code`; see [lib-ipc.md`); returns 0 accepted, 1 bad channel/refused; `ipc.lib` (lazy) |
 | `int __fastcall__ kIpcPick (unsigned char channel, void *dest);` | pick a byte (channel 0-3, optionally `IPC_WAIT`) or frame (channel `IPC_BLOCK + 0..3`); returns the byte/length or `-1` empty/refused; `ipc.lib` (lazy) |
+| `unsigned char __fastcall__ ipc_claim (unsigned char code, unsigned char role);` / `ipc_release (code, role)` / `ipc_owner (code, owners);` | task-local C wrappers over the cooperative IPC ownership sub-ops: claim/release a producer or consumer role on channel code `0..7` (0-3 byte, 4-7 block), or fill `owners[0..1]` with the owner pair (`$FF` unclaimed); return 0 success, 1 refused; see `lib-ipc.md` |
 | `unsigned char kOvInit (void *block);` | validate/load an overlay set into the control block; returns 0 ok, 1 failure; `overlay.lib` (lazy) |
 | `unsigned char __fastcall__ kOvChange (unsigned char overlay, void *block);` | switch to one overlay; returns 0 ok, 1 failure with `gos_err` = `OV_ERR_*`; `overlay.lib` (lazy) |
 
@@ -1120,8 +1121,8 @@ length, src)` sends a 1-255-byte frame from `src` into a 64-frame ring in REU ba
 (blocking while the ring is full), and `kIpcPick (IPC_BLOCK + ch, dest)` copies the next
 frame to `dest` and returns its length, or `-1` when empty (block pick never waits). There
 is no lock: use different channels for different pairs and never put two producers on one
-channel. The constants `IPC_CHANNELS` (4), `IPC_WAIT` (`$40`) and `IPC_BLOCK` (`$80`) are in
-`<gordonos_extra.h>`; `cipc` is the C demo.
+channel. Cooperative ownership claims use `kIpcPost (IPC_CTL_CLAIM + code, role, 0)`, `kIpcPost (IPC_CTL_RELEASE + code, role, 0)` and `kIpcPost (IPC_CTL_OWNER + code, 0, out_pair)`; codes 0..3 are byte channels and 4..7 block channels, roles 0 producer, 1 consumer, 2 force-release both; once claimed, the recorded producer/consumer is enforced on post/pick. The mailbox convention maps mailbox 0/1 to block channel pairs (0,1)/(2,3) with an opcode/sequence header and cooperative release; see `lib-ipc.md`. The constants `IPC_CHANNELS` (4), `IPC_WAIT` (`$40`), `IPC_BLOCK` (`$80`), `IPC_CTL_CLAIM` (`$E0`), `IPC_CTL_RELEASE` (`$E8`), `IPC_CTL_OWNER` (`$F0`), `IPC_ROLE_PRODUCER` (0), `IPC_ROLE_CONSUMER` (1), `IPC_ROLE_ALL` (2), `IPC_CH_BYTE`/`IPC_CH_BLOCK`, and the `IPC_CLAIM_CH`/`IPC_RELEASE_CH`/`IPC_OWNER_CH` helper macros are in
+`<gordonos_extra.h>`; `<gos.h>` declares the task-local `ipc_claim`/`ipc_release`/`ipc_owner` wrappers; `cipc` is the C demo and exercises claim/owner/release around its byte channel.
 
 **Overlays.** The low-level `overlay.lib` calls are lazy and work on a byte control block
 whose offsets are `OVB_RES` 0 (resident overlay), `OVB_DEPTH` 1 (active depth),

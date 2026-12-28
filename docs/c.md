@@ -751,9 +751,9 @@ whole body, so `crt0` has no `zerobss` pass.
 The C text utilities (`more`, `manual`, `hex`, `grep`, `wc`, `sum`) live under `src/c/` and are built as `.com` commands through the same C toolchain.
 
 Across the <!-- BEGIN GENERATED:c.task_count -->29<!-- END GENERATED:c.task_count --> C tasks, the task binaries total
-<!-- BEGIN GENERATED:c.total_bytes -->103,320<!-- END GENERATED:c.total_bytes --> B
-(<!-- BEGIN GENERATED:c.code_bytes -->83,254<!-- END GENERATED:c.code_bytes --> B of code and
-<!-- BEGIN GENERATED:c.fixups -->6,292<!-- END GENERATED:c.fixups --> fixups).
+<!-- BEGIN GENERATED:c.total_bytes -->103,783<!-- END GENERATED:c.total_bytes --> B
+(<!-- BEGIN GENERATED:c.code_bytes -->83,651<!-- END GENERATED:c.code_bytes --> B of code and
+<!-- BEGIN GENERATED:c.fixups -->6,325<!-- END GENERATED:c.fixups --> fixups).
 
 ## The two stacks
 
@@ -1075,7 +1075,7 @@ commented program under `src/c/`; the reference also shows full examples for eac
 | `cgfx` | `.tsk` | 5 | gfx, stdio | `gfx.lib`: plot/line/box/circle/fill/string on a bitmap surface |
 | `cfp` | `.com` | 15 | screen, fp, stdio | native `float` arithmetic over `fp.lib` and task-local `%f` formatting (`float-printf`) |
 | `csid` | `.com` | 5 | screen, sid, stdio | `sid.lib`: find and load a tune from the REU FS, then `kSidPlay` |
-| `cipc` | `.com` | 4 | screen, ipc, stdio | `ipc.lib`: post/pick across a channel |
+| `cipc` | `.com` | 6 | screen, ipc, stdio | `ipc.lib`: post/pick across a channel plus cooperative claim/owner/release (`ipc_claim`/`ipc_owner`/`ipc_release`) |
 | `cmouse` | `.com` | 3 | screen, mouse, stdio | `mouse.lib` via `kMouseCall` |
 | `cjoy` | `.com` | 2 | screen, joy, stdio | `joy.lib` via `kJoyCall` |
 | `cspr` | `.tsk` | 5 | sprite, stdio | `sprite.lib`: sheet, frame, position, register and collision |

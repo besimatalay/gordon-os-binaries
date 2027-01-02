@@ -811,9 +811,11 @@ stubs that are not table entries (`kSprite*`, `kSpriteV*`, `kOv*`, `kSid*`, `kIp
 
 **`src/clib/gos.spec` has a row for every one of the <!-- BEGIN GENERATED:gos.entries -->131<!-- END GENERATED:gos.entries --> kernel entries and 12 syscalls:
 <!-- BEGIN GENERATED:gos.alias -->25<!-- END GENERATED:gos.alias --> `alias`, <!-- BEGIN GENERATED:gos.shim -->98<!-- END GENERATED:gos.shim --> `shim`, <!-- BEGIN GENERATED:gos.unbound -->8<!-- END GENERATED:gos.unbound --> `unbound` (`kCrtPrintf`, `kCrtPuts`, `kCrtMalloc`, `kCrtFree`,
-`kCrtToScreen`, `kCrtToAscii`, `kCrtSys`, `kCrtScrCommon`, bound to `printf`, `puts`,
-`malloc`, `free`, `gos_to_screen`, `gos_to_ascii`, `gos_sys` and `_gos_scr_common` by
-`src/clib/libc.spec`).** An `alias` is an absolute symbol (`.export _kPrintChar :=
+`kCrtToScreen`, `kCrtToAscii`, `kCrtSys`, `kCrtScrCommon`; `kCrtPrintf`, `kCrtPuts`,
+`kCrtToScreen`, `kCrtToAscii`, `kCrtSys` and `kCrtScrCommon` map to `printf`, `puts`,
+`gos_to_screen`, `gos_to_ascii`, `gos_sys` and `_gos_scr_common` in `src/clib/libc.spec`,
+while `kCrtMalloc`/`kCrtFree` remain unbound legacy page-granular entries — C
+`malloc`/`free` are task-local members in `heap.s`).** An `alias` is an absolute symbol (`.export _kPrintChar :=
 $E003`), so cc65 emits `jsr $E003` with no wrapper; it is used only when the kernel entry
 reads its 8-bit argument from A (cc65's `__fastcall__` convention). Everything else is a shim
 in `shims.s` that pops its arguments from the software stack and loads the registers the
@@ -1065,29 +1067,29 @@ commented program under `src/c/`; the reference also shows full examples for eac
 | Task | Kind | Code pages | Libraries | What it proves |
 |---|---|---:|---|---|
 | `hello` | `.com` | 6 | screen, stdio | the end-to-end proof: `printf`, `fib`, `argv`, `malloc`/`free` (task-local suballocator) |
-| `cgets` | `.com` | 5 | screen, stdio | cc65's stdio input (`fgets` → `_read`) and the line editor |
-| `ctsk` | `.tsk` | 4 | stdio | the `.tsk` path: own surface, own view, loader argv |
+| `cgets` | `.com` | 4 | screen, stdio | cc65's stdio input (`fgets` → `_read`) and the line editor |
+| `ctsk` | `.tsk` | 3 | stdio | the `.tsk` path: own surface, own view, loader argv |
 | `cstring` | `.com` | 6 | screen, string, stdio | `string.lib` calls, `kReadString` ASCII conversion, hand-written `puts`, and every `printf` format/flag/width/precision |
 | `ctime` | `.com` | 2 | screen, time, stdio | `time.lib`: `kGetTime` printed as a clock |
 | `cscreen` | `.com` | 2 | screen, stdio | `screen.lib` (`kViewScreen`, `kSetCursorColor`) and the scroll-region calls |
-| `cfs` | `.com` | 14 | screen, fsread, fswrite, stdio | the REU filesystem: REU DMA, save/load/rename/create/open, read/write, dir page |
+| `cfs` | `.com` | 13 | screen, fsread, fswrite, stdio | the REU filesystem: REU DMA, save/load/rename/create/open, read/write, dir page |
 | `cvol` | `.com` | 3 | screen, stdio | `kDynLoad`, `kSyscall`, `kLibHold` |
 | `cgfx` | `.tsk` | 5 | gfx, stdio | `gfx.lib`: plot/line/box/circle/fill/string on a bitmap surface |
-| `cfp` | `.com` | 15 | screen, fp, stdio | native `float` arithmetic over `fp.lib` and task-local `%f` formatting (`float-printf`) |
+| `cfp` | `.com` | 14 | screen, fp, stdio | native `float` arithmetic over `fp.lib` and task-local `%f` formatting (`float-printf`) |
 | `csid` | `.com` | 5 | screen, sid, stdio | `sid.lib`: find and load a tune from the REU FS, then `kSidPlay` |
 | `cipc` | `.com` | 6 | screen, ipc, stdio | `ipc.lib`: post/pick across a channel plus cooperative claim/owner/release (`ipc_claim`/`ipc_owner`/`ipc_release`) |
 | `cmouse` | `.com` | 3 | screen, mouse, stdio | `mouse.lib` via `kMouseCall` |
 | `cjoy` | `.com` | 2 | screen, joy, stdio | `joy.lib` via `kJoyCall` |
 | `cspr` | `.tsk` | 5 | sprite, stdio | `sprite.lib`: sheet, frame, position, register and collision |
-| `csprm` | `.tsk` | 8 | sprite, sprmult, stdio | `sprmult.lib`: virtual-sprite position, look, hide, update and off |
+| `csprm` | `.tsk` | 7 | sprite, sprmult, stdio | `sprmult.lib`: virtual-sprite position, look, hide, update and off |
 | `csprdm1` | `.tsk` | 12 | sprite, stdio | the straight C clone of `sprdemo`: eight coloured balls, fixed-point motion, wall bounces, ellipse ball-ball collisions, `q` exit and re-runnable |
-| `csprdm2` | `.tsk` | 10 | sprite, stdio | the optimised C clone of `sprdemo`: the same sprite calls, with the update in `main`, register variables and the compact collision prefilter |
+| `csprdm2` | `.tsk` | 9 | sprite, stdio | the optimised C clone of `sprdemo`: the same sprite calls, with the update in `main`, register variables and the compact collision prefilter |
 | `covl` | `.com` | 6 | screen, overlay, stdio | `overlay.lib`: two C overlays in `covl.ovl` and `covl.ov1`, the generated `gos_ov_*` glue, busy and range refusals |
 | `cthread` | `.com` | 8 | screen, stdio | thread children: `gos_thread_spawn`/`spawn_arg`/`self`, join result, semaphores and shared globals |
 | `grchess` | `.tsk` | 108 | sprite, mouse, overlay | **GordonChess**: the cc65 Chess port in three REU overlays (board/log/messages, menu/welcome, board logic), custom 8x8 glyph cells via `kPrintGlyphAt`, 1351 pointer sprite, REU undo ring; no `gfx.lib` and no `stdio.lib` |
 
 Pool budget rows (with lazy libraries added) are all in `tools/check-pool-budget.ps1`; the
-tightest C tasks are `cgfx` at 36 pages and `cfs` at 31 of 115. The measured case study of
+tightest C tasks are `cgfx` at 36 pages and `cfs` at 30 of 115. The measured case study of
 `csprdm1` and `csprdm2` against the assembly `sprdemo`, and how to optimise cc65 C for
 speed and size, is in `c-vs-assembly.md`.
 
@@ -1105,6 +1107,7 @@ speed and size, is in `c-vs-assembly.md`.
 | `tests/py65/c_sprdem.py` | `csprdm1`, `csprdm2` and `sprdemo` make identical sprite calls over 120 frames: same RNG launch, colours, wall bounces and ball-ball collisions |
 | `tests/py65/c_fp.py` | `cfp` runs native `float` and `%f` against the real `fp.lib` and prints the signed arithmetic and decimal values |
 | `tests/py65/c_malloc.py` | compiles and runs `c_malloc_probe.c`: 10/20/50/150-byte allocations share one `kMalloc` page, freed blocks are reused at the same address, 1-byte blocks stay free-list safe, 254/600-byte requests fall back to `kMalloc`/`kFree`, and only page-granular frees reach `kFree` |
+| `tests/py65/ipc_coop.py` | loads `ipc.lib` in py65 and checks cooperative channel ownership (`IPC_CTL_CLAIM`/`RELEASE`/`OWNER`), role enforcement on byte/block post and pick, mailbox 0 request/reply header convention, conflicting/wrong-role refusals, idempotent/force release and cooperative reclaim |
 | `tests/py65/c_runtime.py` | a self-checking probe covers `puts` and `printf` through the real shared `stdio.lib`, all four buffer formatters (`%n`, truncation, NULL/size validation and `errno`), and `atoi`/`atol` |
 | `tests/py65/c_float.py` | native float literals, arithmetic, comparisons, conversions, aggregates, functions, `<math.h>` and task-local `%f` (`printf`/`sprintf`/`snprintf`) against the real `fp.lib` |
 | `tests/py65/c_overlay.py` | `covl` runs its compiled C overlays at two pool pages through `overlay.lib`, checks the stamps, fixups, busy/range refusals and the wrong-stamp init failure |

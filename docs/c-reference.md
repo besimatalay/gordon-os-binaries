@@ -1169,6 +1169,15 @@ typedef struct {
 #define IPC_CHANNELS  4
 #define IPC_WAIT      0x40
 #define IPC_BLOCK     0x80
+#define IPC_CH_COUNT       8
+#define IPC_CH_BYTE(c)     ((unsigned char)(c))
+#define IPC_CH_BLOCK(c)    ((unsigned char)(4 + (c)))
+#define IPC_CTL_CLAIM      0xE0   /* + code; value = role; C=0 ok, C=1 refused */
+#define IPC_CTL_RELEASE    0xE8   /* + code; value = role; C=0 ok, C=1 refused */
+#define IPC_CTL_OWNER      0xF0   /* + code; src = 2-byte out; C=0 */
+#define IPC_ROLE_PRODUCER  0
+#define IPC_ROLE_CONSUMER  1
+#define IPC_ROLE_ALL       2
 
 #define OV_ERR_NOFILE 1
 #define OV_ERR_BUSY   2
@@ -1538,7 +1547,7 @@ bodies carry real high-byte fixups.
   in-place updates within its size, `fopen_sized_append`/`_rw` for fixed-capacity append
   with an explicit logical length, and the `fopen_path`/`open_path`/`fopen_sized*_path`
   extensions for paths.
-- Do not use `realloc` or cc65's `__heap*` helpers with the GordonOS page allocator; use `malloc`/`free`/`kMalloc`/`kFree` (and copy/free for growth).
+- Do not use `realloc` or cc65's `__heap*` helpers with the GordonOS allocator; use `malloc`/`free`/`kMalloc`/`kFree` (and copy/free for growth).
 - Do not use cc65 C64-target headers (`c64.h`, `conio.h`, `cbm.h`, ...); use GordonOS
   bindings.
 - Do not edit the generated `gos.s` or `gordonos.h`; edit `gos.spec` and regenerate.
@@ -1804,7 +1813,7 @@ exit. `realloc` is not usable (cc65's implementation fails to link against the t
 | `char *ultoa (unsigned long value, char *buf, int radix);` | Convert an unsigned 32-bit value to text. |
 | `void __swap (void *p, void *q, size_t size);` | Exchange two `size`-byte blocks. |
 | `char *getenv (const char *name);` / `int putenv (char *s);` / `int system (const char *s);` | cc65 `none` hooks; there is no environment or command shell behind them in a task. Use `argv` and the kernel APIs instead. |
-| `void __heapadd (void *mem, size_t size);` / `size_t __heapblocksize (const void *block);` / `size_t __heapmemavail (void);` / `size_t __heapmaxavail (void);` | cc65's own heap helpers; they belong to the cc65 heap that the GordonOS page allocator replaces, so do not mix them with `malloc`/`kMalloc`. Use `kMalloc`/`malloc` and `free` instead. (`ldiv_t` is declared in the header but there is no `ldiv` declaration in this cc65 header.) |
+| `void __heapadd (void *mem, size_t size);` / `size_t __heapblocksize (const void *block);` / `size_t __heapmemavail (void);` / `size_t __heapmaxavail (void);` | cc65's own heap helpers; they belong to the cc65 heap that the GordonOS task-local slab suballocator replaces, so do not mix them with `malloc`/`kMalloc`. Use `kMalloc`/`malloc` and `free` instead. (`ldiv_t` is declared in the header but there is no `ldiv` declaration in this cc65 header.) |
 
 `EXIT_SUCCESS` is 0, `EXIT_FAILURE` 1, and cc65 adds `EXIT_ASSERT` 2 and `EXIT_ABORT` 3.
 

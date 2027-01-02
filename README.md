@@ -44,7 +44,7 @@ of clauses. `run prolog`, or `run prolog family` to start with a sample program 
 cc65 C on the host and compiled into the same relocatable task binary as an assembly task.
 Every kernel entry, library call and syscall is bound, including the REU filesystem,
 graphics, sprites, SID, IPC, mouse, joystick, overlays and `fp.lib`; the runtime supplies the
-I/O hooks, heap and a hand-written 6502 `printf`. <!-- BEGIN GENERATED:c.task_count_title -->27<!-- END GENERATED:c.task_count_title --> C tasks ship in the image
+I/O hooks, heap and a hand-written 6502 `printf`. <!-- BEGIN GENERATED:c.task_count_title -->29<!-- END GENERATED:c.task_count_title --> C tasks ship in the image
 (`hello`, `cgets`, `ctsk`, `cthread`, `csprdm1`, `csprdm2`, `grchess` and one per library) — see the [C guide](docs/c.md) and the
 [complete C reference](docs/c-reference.md).
 
@@ -170,9 +170,9 @@ Fully relocatable, reentrant and re-runnable tasks are a major feature: the
 same binary can be loaded into multiple instances at any free address
 (reentrant shares one code copy; re-runnable loads a fresh copy per `run`).
 The system supports up to 20 concurrent tasks, each with its own full 256-byte
-stack and a preserved zero-page region. Cold kernel code ships as fifteen shared `.lib`
+stack and a preserved zero-page region. Cold kernel code ships as sixteen shared `.lib`
 binaries loaded on demand (time, fsread, fswrite, gfx, fp, string, sid, ipc, sprite, mouse,
-joy, screen, the sprite multiplexer, task overlays and the shared C runtime).
+joy, screen, the sprite multiplexer, task overlays, the shared C runtime and directory/path helpers).
 
 Key features:
 
@@ -210,7 +210,7 @@ Key features:
 - **C task development** - write a task in ordinary cc65 C on the
   host and compile it into the same relocatable task binary as an assembly task;
   every kernel entry, library call and syscall is bound. Host toolchain: the
-  GordonOS cc65 fork (V2.19 base, release `v2.19-gos12`, binaries report `Git d8260a3a6`); no compiler on the C64. <!-- BEGIN GENERATED:c.task_count_title -->27<!-- END GENERATED:c.task_count_title --> C tasks ship (`hello`, `cgets`,
+  GordonOS cc65 fork (V2.19 base, release `v2.19-gos12`, binaries report `Git d8260a3a6`); no compiler on the C64. <!-- BEGIN GENERATED:c.task_count_title -->29<!-- END GENERATED:c.task_count_title --> C tasks ship (`hello`, `cgets`,
   `ctsk`, `cthread`, `csprdm1`, `csprdm2`, `grchess` and one per library). See the [C guide](docs/c.md) and the
   [complete C reference](docs/c-reference.md)
 - REU-accelerated context switches - each task gets its own full 256-byte
